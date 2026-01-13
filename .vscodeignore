@@ -1,0 +1,35 @@
+# Source files (compiled JS is in out/)
+src/**
+
+# TypeScript configuration
+tsconfig.json
+
+# Development configuration
+.vscode/**
+
+# Node modules
+node_modules/**
+
+# Git files
+.git/**
+.gitignore
+
+# Build artifacts
+*.vsix
+
+# Test files
+**/*.test.ts
+**/*.test.js
+
+# Documentation source
+*.md
+!README.md
+
+# Editor files
+.editorconfig
+.eslintrc.json
+
+# Type declaration maps (not needed at runtime)
+out/**/*.d.ts
+out/**/*.d.ts.map
+out/**/*.js.map

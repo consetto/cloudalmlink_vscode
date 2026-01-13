@@ -1,0 +1,100 @@
+{
+  "name": "cloud-alm-link",
+  "displayName": "Cloud ALM Link for VS Code",
+  "description": "Detect and navigate to Cloud ALM items (features and tasks) directly from your source code",
+  "version": "0.1.0",
+  "publisher": "consetto",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "web",
+    "url": "http://cloudalmlink.adt.consetto.com/"
+  },
+  "homepage": "http://cloudalmlink.adt.consetto.com/",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "SAP",
+    "Cloud ALM",
+    "ALM",
+    "Feature",
+    "Task"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Cloud ALM Link",
+      "properties": {
+        "cloudAlmLink.tenant": {
+          "type": "string",
+          "default": "",
+          "description": "Cloud ALM Tenant ID (e.g., 'my-tenant')"
+        },
+        "cloudAlmLink.region": {
+          "type": "string",
+          "default": "eu10",
+          "description": "Cloud ALM Region (e.g., 'eu10', 'us10')",
+          "enum": [
+            "eu10",
+            "eu20",
+            "us10",
+            "us20",
+            "ap10",
+            "ap20"
+          ]
+        },
+        "cloudAlmLink.enableHighlighting": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable visual highlighting of detected Cloud ALM patterns"
+        },
+        "cloudAlmLink.highlightStyle": {
+          "type": "string",
+          "enum": [
+            "underline",
+            "background",
+            "border"
+          ],
+          "default": "underline",
+          "description": "Style used to highlight detected patterns"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "cloudAlmLink.navigateToItem",
+        "title": "Navigate to Cloud ALM Item"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "cloudAlmLink.navigateToItem",
+          "when": "editorTextFocus && cloudAlmLink.patternUnderCursor",
+          "group": "navigation@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.x",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^6.x",
+    "@typescript-eslint/parser": "^6.x",
+    "eslint": "^8.x",
+    "typescript": "^5.x"
+  }
+}
