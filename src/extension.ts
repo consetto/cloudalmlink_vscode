@@ -19,12 +19,21 @@
 import * as vscode from 'vscode';
 import { ConfigurationManager } from './configurationManager';
 import { PatternDetector } from './patternDetector';
+import { AuthService } from './auth/authService';
+import { CalmApiClient } from './api/calmApiClient';
+import { CalmTreeDataProvider } from './views/calmTreeDataProvider';
+import { CalmFileSystemProvider } from './views/calmFileSystemProvider';
 
 /** Global configuration manager instance */
 let configManager: ConfigurationManager;
 
 /** Global pattern detector instance */
 let patternDetector: PatternDetector;
+
+let authService: AuthService;
+let apiClient: CalmApiClient;
+let treeProvider: CalmTreeDataProvider;
+let fsProvider: CalmFileSystemProvider;
 
 /**
  * Activates the extension.
@@ -40,9 +49,25 @@ export function activate(context: vscode.ExtensionContext): void {
     // Initialize core components
     configManager = new ConfigurationManager();
     patternDetector = new PatternDetector(configManager);
+    authService = new AuthService(configManager);
+    apiClient = new CalmApiClient(configManager, authService);
+    treeProvider = new CalmTreeDataProvider(apiClient);
+    fsProvider = new CalmFileSystemProvider(apiClient);
+
+    // Register tree view and file system provider
+    const treeView = vscode.window.createTreeView('cloudAlmExplorer', {
+        treeDataProvider: treeProvider,
+    });
+    const fsRegistration = vscode.workspace.registerFileSystemProvider('cloudAlm', fsProvider, {
+        isCaseSensitive: true,
+        isReadonly: true,
+    });
+
+    context.subscriptions.push(treeView, fsRegistration);
 
     // Register commands and event listeners
     registerCommand(context);
+    registerCloudAlmCommands(context);
     registerEventListeners(context);
 
     // Apply initial decorations to the active editor
@@ -219,6 +244,98 @@ async function navigateToItem(): Promise<void> {
         const message = error instanceof Error ? error.message : String(error);
         vscode.window.showErrorMessage(`Failed to open URL: ${message}`);
     }
+}
+
+/**
+ * Registers Cloud ALM connectivity commands.
+ */
+function registerCloudAlmCommands(context: vscode.ExtensionContext): void {
+    context.subscriptions.push(
+        vscode.commands.registerCommand('cloudAlmLink.connect', async () => {
+            if (!configManager.isApiConfigured()) {
+                const action = await vscode.window.showWarningMessage(
+                    'Cloud ALM Link: Please configure tenant, region, clientId, and clientSecret in settings.',
+                    'Open Settings'
+                );
+                if (action === 'Open Settings') {
+                    vscode.commands.executeCommand('workbench.action.openSettings', 'cloudAlmLink');
+                }
+                return;
+            }
+
+            try {
+                await vscode.window.withProgress(
+                    { location: vscode.ProgressLocation.Notification, title: 'Connecting to Cloud ALM...' },
+                    async () => {
+                        await authService.authenticate();
+                    }
+                );
+                await vscode.commands.executeCommand('setContext', 'cloudAlmLink.connected', true);
+                treeProvider.refresh();
+                vscode.window.showInformationMessage('Connected to Cloud ALM.');
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                vscode.window.showErrorMessage(`Failed to connect to Cloud ALM: ${message}`);
+            }
+        }),
+
+        vscode.commands.registerCommand('cloudAlmLink.disconnect', () => {
+            authService.clearToken();
+            vscode.commands.executeCommand('setContext', 'cloudAlmLink.connected', false);
+            treeProvider.refresh();
+            vscode.window.showInformationMessage('Disconnected from Cloud ALM.');
+        }),
+
+        vscode.commands.registerCommand('cloudAlmLink.refreshTree', () => {
+            treeProvider.refresh();
+        }),
+
+        vscode.commands.registerCommand('cloudAlmLink.searchDocument', async () => {
+            if (!authService.isAuthenticated()) {
+                vscode.window.showWarningMessage('Please connect to Cloud ALM first.');
+                return;
+            }
+
+            const term = await vscode.window.showInputBox({
+                prompt: 'Search for Cloud ALM documents',
+                placeHolder: 'Enter search term...',
+            });
+
+            if (!term) {
+                return;
+            }
+
+            try {
+                const documents = await apiClient.searchDocuments(term);
+
+                if (documents.length === 0) {
+                    vscode.window.showInformationMessage('No documents found.');
+                    return;
+                }
+
+                const items = documents.map((d) => ({
+                    label: d.displayId,
+                    description: d.title,
+                    uuid: d.uuid,
+                    displayId: d.displayId,
+                }));
+
+                const selected = await vscode.window.showQuickPick(items, {
+                    placeHolder: 'Select a document to open',
+                });
+
+                if (selected) {
+                    const uri = vscode.Uri.parse(
+                        `cloudAlm:/documents/${selected.uuid}/${selected.displayId}.html`
+                    );
+                    await vscode.commands.executeCommand('vscode.open', uri);
+                }
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                vscode.window.showErrorMessage(`Search failed: ${message}`);
+            }
+        }),
+    );
 }
 
 /**

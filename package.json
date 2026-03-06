@@ -64,6 +64,16 @@
           ],
           "default": "underline",
           "description": "Style used to highlight detected patterns"
+        },
+        "cloudAlmLink.clientId": {
+          "type": "string",
+          "default": "",
+          "description": "OAuth2 Client ID for Cloud ALM API access"
+        },
+        "cloudAlmLink.clientSecret": {
+          "type": "string",
+          "default": "",
+          "description": "OAuth2 Client Secret for Cloud ALM API access"
         }
       }
     },
@@ -71,14 +81,53 @@
       {
         "command": "cloudAlmLink.navigateToItem",
         "title": "Navigate to Cloud ALM Item"
+      },
+      {
+        "command": "cloudAlmLink.connect",
+        "title": "Cloud ALM Link: Connect to Cloud ALM"
+      },
+      {
+        "command": "cloudAlmLink.disconnect",
+        "title": "Cloud ALM Link: Disconnect",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "cloudAlmLink.searchDocument",
+        "title": "Cloud ALM Link: Search for Document"
+      },
+      {
+        "command": "cloudAlmLink.refreshTree",
+        "title": "Cloud ALM Link: Refresh Explorer",
+        "icon": "$(refresh)"
       }
     ],
+    "views": {
+      "explorer": [
+        {
+          "id": "cloudAlmExplorer",
+          "name": "Cloud ALM",
+          "when": "cloudAlmLink.connected"
+        }
+      ]
+    },
     "menus": {
       "editor/context": [
         {
           "command": "cloudAlmLink.navigateToItem",
           "when": "editorTextFocus && cloudAlmLink.patternUnderCursor",
           "group": "navigation@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "cloudAlmLink.refreshTree",
+          "when": "view == cloudAlmExplorer",
+          "group": "navigation"
+        },
+        {
+          "command": "cloudAlmLink.disconnect",
+          "when": "view == cloudAlmExplorer",
+          "group": "navigation"
         }
       ]
     }

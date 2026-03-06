@@ -137,4 +137,34 @@ export class ConfigurationManager {
     isConfigured(): boolean {
         return this.getTenant().length > 0;
     }
+
+    getClientId(): string {
+        return this.config.get<string>('clientId', '');
+    }
+
+    getClientSecret(): string {
+        return this.config.get<string>('clientSecret', '');
+    }
+
+    getTokenUrl(): string {
+        const tenant = this.getTenant();
+        const region = this.getRegion();
+        return `https://${tenant}.authentication.${region}.hana.ondemand.com/oauth/token`;
+    }
+
+    getDocumentsApiBaseUrl(): string {
+        const tenant = this.getTenant();
+        const region = this.getRegion();
+        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-documents/v1`;
+    }
+
+    getProjectsApiBaseUrl(): string {
+        const tenant = this.getTenant();
+        const region = this.getRegion();
+        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-projects/v1`;
+    }
+
+    isApiConfigured(): boolean {
+        return this.isConfigured() && this.getClientId().length > 0 && this.getClientSecret().length > 0;
+    }
 }

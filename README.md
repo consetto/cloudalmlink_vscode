@@ -8,6 +8,7 @@ This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://clo
 
 - Visual Studio Code 1.85.0 or newer
 - Access to SAP Cloud ALM
+- For API connectivity: an OAuth2 service key with scopes for the Projects and Documents APIs
 
 ## Installation
 
@@ -18,13 +19,19 @@ This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://clo
 
 ## Configuration
 
-Before using the extension, configure your Cloud ALM tenant settings:
+Open VS Code Settings (**Ctrl+,** / **Cmd+,**) and search for **Cloud ALM Link**.
 
-1. Open VS Code Settings (**Ctrl+,** / **Cmd+,**)
-2. Search for **Cloud ALM Link**
-3. Enter your Cloud ALM settings:
-   - **Tenant**: Your Cloud ALM tenant name (e.g., `mycompany`)
-   - **Region**: Your Cloud ALM region (e.g., `eu10`, `us10`)
+### Basic Settings (for code pattern detection)
+
+- **Tenant**: Your Cloud ALM tenant name (e.g., `mycompany`)
+- **Region**: Your Cloud ALM region (e.g., `eu10`, `us10`)
+
+### API Settings (for explorer and search)
+
+To browse projects and documents from within VS Code, also configure:
+
+- **Client Id**: OAuth2 client ID from your Cloud ALM service key
+- **Client Secret**: OAuth2 client secret from your Cloud ALM service key
 
 ## Features
 
@@ -50,14 +57,42 @@ Detected patterns are highlighted with a subtle underline.
 3. Select **Navigate to Cloud ALM Item**
 4. The item opens in your default browser
 
-### Customization
+### Cloud ALM Explorer
 
-You can customize the extension behavior in Settings:
+Browse your Cloud ALM projects and documents directly in the VS Code sidebar.
+
+1. Configure tenant, region, client ID, and client secret in settings
+2. Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**)
+3. Run **Cloud ALM Link: Connect to Cloud ALM**
+4. A **Cloud ALM** section appears in the Explorer sidebar
+5. Expand a project to see its documents
+6. Click a document to open its HTML content (read-only) in the editor
+
+Use the toolbar icons in the Cloud ALM tree view to refresh or disconnect.
+
+### Search Documents
+
+1. Open the Command Palette and run **Cloud ALM Link: Search for Document**
+2. Enter a search term
+3. Select a document from the results to open it
+
+### Commands
+
+| Command | Description |
+|---------|-------------|
+| `Cloud ALM Link: Connect to Cloud ALM` | Authenticate and show the explorer |
+| `Cloud ALM Link: Disconnect` | Clear the session and hide the explorer |
+| `Cloud ALM Link: Refresh Explorer` | Reload projects and documents |
+| `Cloud ALM Link: Search for Document` | Search and open documents by keyword |
+
+### Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
 | `cloudAlmLink.tenant` | Your Cloud ALM tenant name | *(empty)* |
 | `cloudAlmLink.region` | Your Cloud ALM region | `eu10` |
+| `cloudAlmLink.clientId` | OAuth2 client ID | *(empty)* |
+| `cloudAlmLink.clientSecret` | OAuth2 client secret | *(empty)* |
 | `cloudAlmLink.enableHighlighting` | Enable visual highlighting of patterns | `true` |
 | `cloudAlmLink.highlightStyle` | Highlight style: `underline`, `background`, or `border` | `underline` |
 
