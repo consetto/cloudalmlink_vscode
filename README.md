@@ -6,9 +6,15 @@ This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://clo
 
 ## Prerequisites
 
-- Visual Studio Code 1.85.0 or newer
+- Visual Studio Code 1.95.0 or newer
 - Access to SAP Cloud ALM
-- For API connectivity: an OAuth2 service key with scopes for the Projects and Documents APIs
+- An OAuth2 service key with the following scopes:
+  - `$XSMASTERAPPNAME.calm-api.projects.read`
+  - `$XSMASTERAPPNAME.calm-api.documents.read`
+  - `$XSMASTERAPPNAME.calm-api.features.read`
+  - `$XSMASTERAPPNAME.calm-api.lib.read`
+
+For instructions on creating a service key, see [Enabling SAP Cloud ALM APIs](https://help.sap.com/docs/cloud-alm/apis/enabling-sap-cloud-alm-apis?locale=en-US).
 
 ## Installation
 
@@ -19,105 +25,112 @@ This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://clo
 
 ## Configuration
 
-Open VS Code Settings (**Ctrl+,** / **Cmd+,**) and search for **Cloud ALM Link**.
+### Basic Settings
 
-### Basic Settings (for code pattern detection)
+Open VS Code Settings (**Ctrl+,** / **Cmd+,**) and search for **Cloud ALM Link**:
 
-- **Tenant**: Your Cloud ALM tenant name (e.g., `mycompany`)
-- **Region**: Your Cloud ALM region (e.g., `eu10`, `us10`)
+- **Tenant** — Your Cloud ALM tenant name (e.g., `mycompany`)
+- **Region** — Your Cloud ALM region (e.g., `eu10`, `us10`)
 
-### API Settings (for explorer and search)
+These are required for code pattern detection (clickable Cloud ALM IDs).
 
-To browse projects and documents from within VS Code, also configure:
+### API Credentials
 
-- **Client Id**: OAuth2 client ID from your Cloud ALM service key
-- **Client Secret**: OAuth2 client secret from your Cloud ALM service key
+To browse projects, search, and save locally, you also need to set OAuth2 credentials:
+
+1. Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**)
+2. Run **Cloud ALM Link: Set Credentials**
+3. Enter your client ID and client secret from the service key
+
+Credentials are stored securely in VS Code's SecretStorage — they do not appear in settings files.
+
+### Project Filter
+
+Optionally set `cloudAlmLink.projectFilter` to a comma-separated list of project UUIDs to limit which projects appear in the explorer.
 
 ## Features
 
-### Cloud ALM Links in Source Code
+### Pattern Detection in Source Code
 
-The extension automatically detects Cloud ALM IDs in your source code and makes them clickable:
+The extension detects Cloud ALM IDs in your source code and makes them clickable:
 
-- **Features**: IDs starting with `6-` (e.g., `6-1234`)
-- **Tasks/Requirements**: IDs starting with `3-` (e.g., `3-144444`)
+- **Features**: IDs matching `6-XXXXX` (e.g., `6-1234`)
+- **Tasks/Requirements**: IDs matching `3-XXXXX` (e.g., `3-144444`)
 
-Detected patterns are highlighted with a subtle underline.
-
-### Navigate via Hover
-
-1. Hover over a Cloud ALM ID in your code
-2. Click the **Open in Cloud ALM** link in the tooltip
-3. The item opens in your default browser
-
-### Navigate via Context Menu
-
-1. Place your cursor on a Cloud ALM ID
-2. Right-click to open the context menu
-3. Select **Navigate to Cloud ALM Item**
-4. The item opens in your default browser
+Hover over a detected ID to see a tooltip with a link to open the item in Cloud ALM. You can also right-click and select **Navigate to Cloud ALM Item**.
 
 ### Cloud ALM Explorer
 
-Browse your Cloud ALM projects and documents directly in the VS Code sidebar.
+Browse your Cloud ALM data directly in the VS Code sidebar:
 
-1. Configure tenant, region, client ID, and client secret in settings
-2. Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**)
-3. Run **Cloud ALM Link: Connect to Cloud ALM**
-4. A **Cloud ALM** section appears in the Explorer sidebar
-5. Expand a project to see its documents
-6. Click a document to open its HTML content (read-only) in the editor
+1. Run **Cloud ALM Link: Connect to Cloud ALM**
+2. A **Cloud ALM** section appears in the Explorer sidebar
+3. Expand projects to see **Documents** and **Features**
+4. A top-level **Developments (Library)** node lists cross-project developments
+5. Click any item to open it read-only in the editor
 
-Use the toolbar icons in the Cloud ALM tree view to refresh or disconnect.
+Use the toolbar icons to refresh or disconnect.
 
-### Search Documents
+### Search Commands
 
-1. Open the Command Palette and run **Cloud ALM Link: Search for Document**
-2. Enter a search term
-3. Select a document from the results to open it
+Search across documents, features, or developments by keyword using the Command Palette.
 
-### Commands
+### Save Locally
+
+Save Cloud ALM items to a `.calm-docs/` folder in your workspace for offline access or to provide context to AI tools. Available via context menu in the explorer or as standalone commands.
+
+### GitHub Copilot Chat Integration
+
+When GitHub Copilot Chat is available, the extension registers tools you can reference in chat:
+
+| Tool Reference | Description |
+|---------------|-------------|
+| `#calmSearch` | Search across all Cloud ALM item types |
+| `#calmSearchDocuments` | Search for documents by keyword |
+| `#calmSearchFeatures` | Search for features by keyword |
+| `#calmSearchDevs` | Search for developments by keyword |
+| `#calmGetDocument` | Fetch the full content of a document |
+| `#calmGetFeature` | Get feature details including description |
+| `#calmGetDev` | Get development details |
+| `#calmListProjects` | List all available projects |
+| `#calmListDocuments` | List all documents in a project |
+
+## Commands
 
 | Command | Description |
 |---------|-------------|
 | `Cloud ALM Link: Connect to Cloud ALM` | Authenticate and show the explorer |
 | `Cloud ALM Link: Disconnect` | Clear the session and hide the explorer |
-| `Cloud ALM Link: Refresh Explorer` | Reload projects and documents |
+| `Cloud ALM Link: Refresh Explorer` | Reload projects and items |
+| `Cloud ALM Link: Set Credentials` | Store OAuth2 client ID and secret |
+| `Cloud ALM Link: Clear Credentials` | Remove stored credentials |
 | `Cloud ALM Link: Search for Document` | Search and open documents by keyword |
+| `Cloud ALM Link: Search for Feature` | Search and open features by keyword |
+| `Cloud ALM Link: Search for Development` | Search and open developments by keyword |
+| `Cloud ALM Link: Save Document Locally` | Save a single document to `.calm-docs/` |
+| `Cloud ALM Link: Save All Project Documents Locally` | Save all documents in a project |
+| `Cloud ALM Link: Save Feature Locally` | Save a single feature |
+| `Cloud ALM Link: Save All Project Features Locally` | Save all features in a project |
+| `Cloud ALM Link: Save Development Locally` | Save a single development |
+| `Cloud ALM Link: Save All Developments Locally` | Save all developments |
 
-### Settings
+## Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| `cloudAlmLink.tenant` | Your Cloud ALM tenant name | *(empty)* |
-| `cloudAlmLink.region` | Your Cloud ALM region | `eu10` |
-| `cloudAlmLink.clientId` | OAuth2 client ID | *(empty)* |
-| `cloudAlmLink.clientSecret` | OAuth2 client secret | *(empty)* |
-| `cloudAlmLink.enableHighlighting` | Enable visual highlighting of patterns | `true` |
+| `cloudAlmLink.tenant` | Cloud ALM tenant name | *(empty)* |
+| `cloudAlmLink.region` | Cloud ALM region | `eu10` |
+| `cloudAlmLink.enableHighlighting` | Enable visual highlighting of detected patterns | `true` |
 | `cloudAlmLink.highlightStyle` | Highlight style: `underline`, `background`, or `border` | `underline` |
-
-## Example
-
-Add Cloud ALM IDs in your code comments or strings:
-
-```javascript
-// Implementation for feature 6-1234
-// Fix for task 3-144444
-const featureId = "6-1234";
-```
-
-The IDs will be highlighted and clickable, allowing you to quickly navigate to the corresponding item in Cloud ALM.
+| `cloudAlmLink.projectFilter` | Comma-separated project UUIDs to show (empty = all) | *(empty)* |
+| `cloudAlmLink.tokenUrl` | Custom OAuth2 token URL (empty = auto-derived from tenant/region) | *(empty)* |
 
 ## Related Projects
 
-- [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/) - Eclipse/ADT integration for SAP ABAP developers
+- [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/) — Eclipse/ADT integration for SAP ABAP developers
 
 ## License
 
 This project is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 Copyright (c) Consetto GmbH.
-
-## Contributing
-
-Contributions are welcome! Feel free to submit issues and pull requests.

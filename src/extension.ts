@@ -25,7 +25,7 @@ export function activate(context: vscode.ExtensionContext): void {
     patternDetector = new PatternDetector(configManager);
     authService = new AuthService(configManager, context.secrets, outputChannel);
     apiClient = new CalmApiClient(configManager, authService, outputChannel);
-    treeProvider = new CalmTreeDataProvider(apiClient);
+    treeProvider = new CalmTreeDataProvider(apiClient, configManager);
     fsProvider = new CalmFileSystemProvider(apiClient);
 
     const treeView = vscode.window.createTreeView('cloudAlmExplorer', {
@@ -229,6 +229,93 @@ function registerCloudAlmCommands(context: vscode.ExtensionContext): void {
                         `cloudAlm:/documents/${selected.uuid}/${selected.displayId}.html`,
                     );
                     await vscode.commands.executeCommand('vscode.open', uri);
+                }
+            } catch (error) {
+                vscode.window.showErrorMessage(`Search failed: ${getErrorMessage(error)}`);
+            }
+        }),
+
+        vscode.commands.registerCommand('cloudAlmLink.searchFeature', async () => {
+            if (!authService.isAuthenticated()) {
+                vscode.window.showWarningMessage('Please connect to Cloud ALM first.');
+                return;
+            }
+
+            const term = await vscode.window.showInputBox({
+                prompt: 'Search for Cloud ALM features',
+                placeHolder: 'Enter search term...',
+            });
+
+            if (!term) {
+                return;
+            }
+
+            try {
+                const features = await apiClient.searchFeatures(term);
+
+                if (features.length === 0) {
+                    vscode.window.showInformationMessage('No features found.');
+                    return;
+                }
+
+                const items = features.map((f) => ({
+                    label: f.displayId,
+                    description: `${f.title}${f.statusCode ? ` [${f.statusCode}]` : ''}`,
+                    uuid: f.uuid,
+                    displayId: f.displayId,
+                }));
+
+                const selected = await vscode.window.showQuickPick(items, {
+                    placeHolder: 'Select a feature',
+                });
+
+                if (selected) {
+                    const url = configManager.buildItemUrl(selected.displayId);
+                    if (url) {
+                        await vscode.env.openExternal(vscode.Uri.parse(url));
+                    }
+                }
+            } catch (error) {
+                vscode.window.showErrorMessage(`Search failed: ${getErrorMessage(error)}`);
+            }
+        }),
+
+        vscode.commands.registerCommand('cloudAlmLink.searchDevelopment', async () => {
+            if (!authService.isAuthenticated()) {
+                vscode.window.showWarningMessage('Please connect to Cloud ALM first.');
+                return;
+            }
+
+            const term = await vscode.window.showInputBox({
+                prompt: 'Search for Cloud ALM developments',
+                placeHolder: 'Enter search term...',
+            });
+
+            if (!term) {
+                return;
+            }
+
+            try {
+                const developments = await apiClient.searchDevelopments(term);
+
+                if (developments.length === 0) {
+                    vscode.window.showInformationMessage('No developments found.');
+                    return;
+                }
+
+                const items = developments.map((d) => ({
+                    label: d.displayId,
+                    description: `${d.title}${d.developmentTypeCode ? ` [${d.developmentTypeCode}]` : ''}`,
+                    uuid: d.uuid,
+                    url: d.url,
+                }));
+
+                const selected = await vscode.window.showQuickPick(items, {
+                    placeHolder: 'Select a development',
+                });
+
+                if (selected?.url) {
+                    await vscode.env.openExternal(vscode.Uri.parse(selected.url));
                 }
             } catch (error) {
                 vscode.window.showErrorMessage(`Search failed: ${getErrorMessage(error)}`);

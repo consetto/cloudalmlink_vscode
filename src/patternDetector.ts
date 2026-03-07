@@ -87,16 +87,17 @@ export class PatternDetector implements vscode.Disposable {
         switch (style) {
             case 'background':
                 return {
-                    backgroundColor: 'rgba(100, 149, 237, 0.2)',
+                    backgroundColor: new vscode.ThemeColor('editor.hoverHighlightBackground'),
                     borderRadius: '3px',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
                 };
 
             case 'border':
                 return {
-                    border: '1px solid rgba(100, 149, 237, 0.5)',
+                    border: '1px solid',
+                    borderColor: new vscode.ThemeColor('editorLink.activeForeground'),
                     borderRadius: '3px',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
                 };
 
             case 'underline':

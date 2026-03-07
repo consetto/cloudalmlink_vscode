@@ -31,14 +31,40 @@
   "contributes": {
     "languageModelTools": [
       {
+        "name": "search_calm_all",
+        "displayName": "Search Cloud ALM",
+        "toolReferenceName": "calmSearch",
+        "icon": "$(search)",
+        "userDescription": "Search across all Cloud ALM item types (documents, features, developments)",
+        "modelDescription": "Search across all Cloud ALM item types at once — documents, features, and developments. Returns combined results grouped by type. Use this for broad searches when you don't know which type the item is.",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "cloud-alm"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "searchTerm": {
+              "type": "string",
+              "description": "The search term to find Cloud ALM items"
+            }
+          },
+          "required": [
+            "searchTerm"
+          ]
+        }
+      },
+      {
         "name": "search_calm_documents",
         "displayName": "Search Cloud ALM Documents",
-        "toolReferenceName": "calmSearch",
+        "toolReferenceName": "calmSearchDocuments",
         "icon": "$(search)",
         "userDescription": "Search for documents in SAP Cloud ALM by keyword",
         "modelDescription": "Search for documents in SAP Cloud ALM by keyword. Returns matching documents with their displayId, title, uuid, and projectId. Use this to find documents about a specific topic.",
         "canBeReferencedInPrompt": true,
-        "tags": ["cloud-alm"],
+        "tags": [
+          "cloud-alm"
+        ],
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -47,7 +73,9 @@
               "description": "The search term to find documents"
             }
           },
-          "required": ["searchTerm"]
+          "required": [
+            "searchTerm"
+          ]
         }
       },
       {
@@ -58,7 +86,9 @@
         "userDescription": "Fetch the full content of a Cloud ALM document as plain text",
         "modelDescription": "Fetch the full content of a Cloud ALM document as plain text. Accepts a displayId (e.g. '7-425') or a UUID. Returns the document content with metadata header (title, displayId, modifiedAt). Use this to read functional specs, requirements, or other document content.",
         "canBeReferencedInPrompt": true,
-        "tags": ["cloud-alm"],
+        "tags": [
+          "cloud-alm"
+        ],
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -67,7 +97,9 @@
               "description": "The document displayId (e.g. '7-425') or UUID"
             }
           },
-          "required": ["documentId"]
+          "required": [
+            "documentId"
+          ]
         }
       },
       {
@@ -78,7 +110,9 @@
         "userDescription": "List all projects available in SAP Cloud ALM",
         "modelDescription": "List all projects available in SAP Cloud ALM. Returns project id, name, and status. Use this to discover available projects before listing their documents.",
         "canBeReferencedInPrompt": true,
-        "tags": ["cloud-alm"],
+        "tags": [
+          "cloud-alm"
+        ],
         "inputSchema": {
           "type": "object",
           "properties": {}
@@ -92,7 +126,9 @@
         "userDescription": "List all documents in a specific Cloud ALM project",
         "modelDescription": "List all documents in a specific Cloud ALM project. Returns displayId, title, uuid, and modifiedAt for each document. Use this to browse all documents in a project.",
         "canBeReferencedInPrompt": true,
-        "tags": ["cloud-alm"],
+        "tags": [
+          "cloud-alm"
+        ],
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -101,7 +137,105 @@
               "description": "The project ID to list documents for"
             }
           },
-          "required": ["projectId"]
+          "required": [
+            "projectId"
+          ]
+        }
+      },
+      {
+        "name": "search_calm_features",
+        "displayName": "Search Cloud ALM Features",
+        "toolReferenceName": "calmSearchFeatures",
+        "icon": "$(lightbulb)",
+        "userDescription": "Search for features in SAP Cloud ALM by keyword",
+        "modelDescription": "Search for features in SAP Cloud ALM by keyword. Returns matching features with their displayId, title, uuid, projectId, statusCode, and priorityCode. Use this to find features about a specific topic.",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "cloud-alm"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "searchTerm": {
+              "type": "string",
+              "description": "The search term to find features"
+            }
+          },
+          "required": [
+            "searchTerm"
+          ]
+        }
+      },
+      {
+        "name": "get_calm_feature_details",
+        "displayName": "Get Cloud ALM Feature Details",
+        "toolReferenceName": "calmGetFeature",
+        "icon": "$(lightbulb)",
+        "userDescription": "Get details of a Cloud ALM feature including description and status",
+        "modelDescription": "Fetch the details of a Cloud ALM feature. Accepts a displayId (e.g. '6-42') or a UUID. Returns title, status, priority, description, and metadata. Use this to read feature specifications.",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "cloud-alm"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "featureId": {
+              "type": "string",
+              "description": "The feature displayId (e.g. '6-42') or UUID"
+            }
+          },
+          "required": [
+            "featureId"
+          ]
+        }
+      },
+      {
+        "name": "search_calm_developments",
+        "displayName": "Search Cloud ALM Developments",
+        "toolReferenceName": "calmSearchDevs",
+        "icon": "$(code)",
+        "userDescription": "Search for developments (Library) in SAP Cloud ALM by keyword",
+        "modelDescription": "Search for cross-library developments in SAP Cloud ALM by keyword. Returns matching developments with their displayId, title, uuid, developmentTypeCode, developmentId, and url. Use this to find custom developments, BTP extensions, or ABAP objects.",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "cloud-alm"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "searchTerm": {
+              "type": "string",
+              "description": "The search term to find developments"
+            }
+          },
+          "required": [
+            "searchTerm"
+          ]
+        }
+      },
+      {
+        "name": "get_calm_development_details",
+        "displayName": "Get Cloud ALM Development Details",
+        "toolReferenceName": "calmGetDev",
+        "icon": "$(code)",
+        "userDescription": "Get details of a Cloud ALM development including type and description",
+        "modelDescription": "Fetch the details of a Cloud ALM cross-library development. Accepts a displayId (e.g. '15-19') or a UUID. Returns title, type, development ID, URL, owner, and description. Use this to read development details.",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "cloud-alm"
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "developmentId": {
+              "type": "string",
+              "description": "The development displayId (e.g. '15-19') or UUID"
+            }
+          },
+          "required": [
+            "developmentId"
+          ]
         }
       }
     ],
@@ -141,6 +275,11 @@
           "default": "underline",
           "description": "Style used to highlight detected patterns"
         },
+        "cloudAlmLink.projectFilter": {
+          "type": "string",
+          "default": "",
+          "description": "Comma-separated list of project UUIDs to show (e.g. 'a1b2c3d4-1234-5678-9abc-def012345678, ...'). Leave empty to show all projects."
+        },
         "cloudAlmLink.tokenUrl": {
           "type": "string",
           "default": "",
@@ -167,6 +306,14 @@
         "title": "Cloud ALM Link: Search for Document"
       },
       {
+        "command": "cloudAlmLink.searchFeature",
+        "title": "Cloud ALM Link: Search for Feature"
+      },
+      {
+        "command": "cloudAlmLink.searchDevelopment",
+        "title": "Cloud ALM Link: Search for Development"
+      },
+      {
         "command": "cloudAlmLink.refreshTree",
         "title": "Cloud ALM Link: Refresh Explorer",
         "icon": "$(refresh)"
@@ -178,6 +325,22 @@
       {
         "command": "cloudAlmLink.saveProjectDocumentsLocal",
         "title": "Cloud ALM Link: Save All Project Documents Locally"
+      },
+      {
+        "command": "cloudAlmLink.saveFeatureLocal",
+        "title": "Cloud ALM Link: Save Feature Locally"
+      },
+      {
+        "command": "cloudAlmLink.saveProjectFeaturesLocal",
+        "title": "Cloud ALM Link: Save All Project Features Locally"
+      },
+      {
+        "command": "cloudAlmLink.saveDevelopmentLocal",
+        "title": "Cloud ALM Link: Save Development Locally"
+      },
+      {
+        "command": "cloudAlmLink.saveAllDevelopmentsLocal",
+        "title": "Cloud ALM Link: Save All Developments Locally"
       },
       {
         "command": "cloudAlmLink.setCredentials",
@@ -215,6 +378,26 @@
           "command": "cloudAlmLink.saveProjectDocumentsLocal",
           "when": "view == cloudAlmExplorer && viewItem == project",
           "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.saveFeatureLocal",
+          "when": "view == cloudAlmExplorer && viewItem == feature",
+          "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.saveProjectFeaturesLocal",
+          "when": "view == cloudAlmExplorer && viewItem == project",
+          "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.saveDevelopmentLocal",
+          "when": "view == cloudAlmExplorer && viewItem == development",
+          "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.saveAllDevelopmentsLocal",
+          "when": "view == cloudAlmExplorer && viewItem == category",
+          "group": "7_modification"
         }
       ],
       "view/title": [
@@ -244,5 +427,8 @@
     "@typescript-eslint/parser": "^6.x",
     "eslint": "^8.x",
     "typescript": "^5.x"
+  },
+  "dependencies": {
+    "node-html-markdown": "^2.0.0"
   }
 }

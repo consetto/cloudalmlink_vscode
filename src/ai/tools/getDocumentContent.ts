@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../../api/calmApiClient';
 import { AuthService } from '../../auth/authService';
-import { htmlToText } from '../htmlToText';
+import { htmlToMarkdown } from '../htmlToMarkdown';
 import { getErrorMessage } from '../../utils';
 
 interface GetDocumentContentInput {
@@ -31,7 +31,7 @@ export async function getDocumentContentCore(
         }
 
         const doc = await apiClient.getDocument(uuid);
-        const plainText = doc.content ? htmlToText(doc.content) : '(no content)';
+        const plainText = doc.content ? htmlToMarkdown(doc.content) : '(no content)';
 
         const header = [
             `Title: ${doc.title}`,

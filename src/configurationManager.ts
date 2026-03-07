@@ -44,6 +44,12 @@ export class ConfigurationManager {
         return this.config.get<HighlightStyle>('highlightStyle', 'underline');
     }
 
+    getProjectFilter(): string[] {
+        const raw = this.config.get<string>('projectFilter', '');
+        if (!raw.trim()) { return []; }
+        return raw.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
     getTokenUrl(): string {
         return this.config.get<string>('tokenUrl', '');
     }
@@ -122,5 +128,17 @@ export class ConfigurationManager {
         const tenant = this.validateTenant(this.getTenant());
         const region = this.validateRegion(this.getRegion());
         return `https://${tenant}.${region}.alm.cloud.sap/api/calm-projects/v1`;
+    }
+
+    getFeaturesApiBaseUrl(): string {
+        const tenant = this.validateTenant(this.getTenant());
+        const region = this.validateRegion(this.getRegion());
+        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-features/v1`;
+    }
+
+    getDevelopmentsApiBaseUrl(): string {
+        const tenant = this.validateTenant(this.getTenant());
+        const region = this.validateRegion(this.getRegion());
+        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-crosslibrarydevelopments/v1`;
     }
 }

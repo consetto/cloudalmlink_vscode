@@ -34,7 +34,10 @@ export class AuthService {
             }
             await this.fetchPromise;
         }
-        return this.accessToken!;
+        if (!this.accessToken) {
+            throw new Error('Authentication failed. Please reconnect to Cloud ALM.');
+        }
+        return this.accessToken;
     }
 
     clearToken(): void {
@@ -67,6 +70,9 @@ export class AuthService {
 
     private async fetchToken(): Promise<void> {
         const tokenUrl = this.configManager.getAuthTokenUrl();
+        if (!tokenUrl.startsWith('https://')) {
+            throw new Error('Token URL must use HTTPS');
+        }
         const clientId = await this.secrets.get('cloudAlmLink.clientId');
         const clientSecret = await this.secrets.get('cloudAlmLink.clientSecret');
 
@@ -93,9 +99,14 @@ export class AuthService {
                 throw new Error(`Authentication failed (HTTP ${response.statusCode})`);
             }
 
-            const tokenData: TokenResponse = JSON.parse(response.body);
+            let tokenData: TokenResponse;
+            try {
+                tokenData = JSON.parse(response.body);
+            } catch {
+                throw new Error('Invalid response from authentication server');
+            }
             this.accessToken = tokenData.access_token;
-            this.tokenExpiresAt = Date.now() + (tokenData.expires_in - 5) * 1000;
+            this.tokenExpiresAt = Date.now() + Math.max(tokenData.expires_in - 5, 1) * 1000;
         } catch (error) {
             this.outputChannel.appendLine(`Auth error: ${getErrorMessage(error)}`);
             throw error;
