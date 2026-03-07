@@ -12,7 +12,7 @@
   "homepage": "http://cloudalmlink.adt.consetto.com/",
   "icon": "icon.png",
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.95.0"
   },
   "categories": [
     "Other"
@@ -29,6 +29,66 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "languageModelTools": [
+      {
+        "name": "search_calm_documents",
+        "displayName": "Search Cloud ALM Documents",
+        "modelDescription": "Search for documents in SAP Cloud ALM by keyword. Returns matching documents with their displayId, title, uuid, and projectId. Use this to find documents about a specific topic.",
+        "tags": ["cloud-alm"],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "searchTerm": {
+              "type": "string",
+              "description": "The search term to find documents"
+            }
+          },
+          "required": ["searchTerm"]
+        }
+      },
+      {
+        "name": "get_calm_document_content",
+        "displayName": "Get Cloud ALM Document Content",
+        "modelDescription": "Fetch the full content of a Cloud ALM document as plain text. Accepts a displayId (e.g. '7-425') or a UUID. Returns the document content with metadata header (title, displayId, modifiedAt). Use this to read functional specs, requirements, or other document content.",
+        "tags": ["cloud-alm"],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "description": "The document displayId (e.g. '7-425') or UUID"
+            }
+          },
+          "required": ["documentId"]
+        }
+      },
+      {
+        "name": "list_calm_projects",
+        "displayName": "List Cloud ALM Projects",
+        "modelDescription": "List all projects available in SAP Cloud ALM. Returns project id, name, and status. Use this to discover available projects before listing their documents.",
+        "tags": ["cloud-alm"],
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "list_calm_project_documents",
+        "displayName": "List Cloud ALM Project Documents",
+        "modelDescription": "List all documents in a specific Cloud ALM project. Returns displayId, title, uuid, and modifiedAt for each document. Use this to browse all documents in a project.",
+        "tags": ["cloud-alm"],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project ID to list documents for"
+            }
+          },
+          "required": ["projectId"]
+        }
+      }
+    ],
     "configuration": {
       "title": "Cloud ALM Link",
       "properties": {
@@ -99,6 +159,14 @@
         "command": "cloudAlmLink.refreshTree",
         "title": "Cloud ALM Link: Refresh Explorer",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "cloudAlmLink.saveDocumentLocal",
+        "title": "Cloud ALM Link: Save Document Locally"
+      },
+      {
+        "command": "cloudAlmLink.saveProjectDocumentsLocal",
+        "title": "Cloud ALM Link: Save All Project Documents Locally"
       }
     ],
     "views": {
@@ -116,6 +184,18 @@
           "command": "cloudAlmLink.navigateToItem",
           "when": "editorTextFocus && cloudAlmLink.patternUnderCursor",
           "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "cloudAlmLink.saveDocumentLocal",
+          "when": "view == cloudAlmExplorer && viewItem == document",
+          "group": "inline"
+        },
+        {
+          "command": "cloudAlmLink.saveProjectDocumentsLocal",
+          "when": "view == cloudAlmExplorer && viewItem == project",
+          "group": "inline"
         }
       ],
       "view/title": [
@@ -140,7 +220,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.x",
-    "@types/vscode": "^1.85.0",
+    "@types/vscode": "^1.95.0",
     "@typescript-eslint/eslint-plugin": "^6.x",
     "@typescript-eslint/parser": "^6.x",
     "eslint": "^8.x",
