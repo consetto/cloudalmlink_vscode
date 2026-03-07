@@ -18,10 +18,11 @@ For instructions on creating a service key, see [Enabling SAP Cloud ALM APIs](ht
 
 ## Installation
 
-1. Download the `.vsix` file: [cloud-alm-link-0.1.0.vsix](https://github.com/consetto/cloudalmlink_vscode/raw/main/cloud-alm-link-0.1.0.vsix)
-2. Open VS Code and go to the Extensions view (**Ctrl+Shift+X** / **Cmd+Shift+X**)
-3. Click the **...** menu and select **Install from VSIX...**
-4. Select the downloaded file
+1. Open VS Code and go to the Extensions view (**Ctrl+Shift+X** / **Cmd+Shift+X**)
+2. Search for **Cloud ALM Link**
+3. Click **Install**
+
+Alternatively, install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=consetto.cloud-alm-link).
 
 ## Configuration
 
