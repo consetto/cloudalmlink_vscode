@@ -33,7 +33,11 @@
       {
         "name": "search_calm_documents",
         "displayName": "Search Cloud ALM Documents",
+        "toolReferenceName": "calmSearch",
+        "icon": "$(search)",
+        "userDescription": "Search for documents in SAP Cloud ALM by keyword",
         "modelDescription": "Search for documents in SAP Cloud ALM by keyword. Returns matching documents with their displayId, title, uuid, and projectId. Use this to find documents about a specific topic.",
+        "canBeReferencedInPrompt": true,
         "tags": ["cloud-alm"],
         "inputSchema": {
           "type": "object",
@@ -49,7 +53,11 @@
       {
         "name": "get_calm_document_content",
         "displayName": "Get Cloud ALM Document Content",
+        "toolReferenceName": "calmGetDocument",
+        "icon": "$(file-text)",
+        "userDescription": "Fetch the full content of a Cloud ALM document as plain text",
         "modelDescription": "Fetch the full content of a Cloud ALM document as plain text. Accepts a displayId (e.g. '7-425') or a UUID. Returns the document content with metadata header (title, displayId, modifiedAt). Use this to read functional specs, requirements, or other document content.",
+        "canBeReferencedInPrompt": true,
         "tags": ["cloud-alm"],
         "inputSchema": {
           "type": "object",
@@ -65,7 +73,11 @@
       {
         "name": "list_calm_projects",
         "displayName": "List Cloud ALM Projects",
+        "toolReferenceName": "calmListProjects",
+        "icon": "$(folder)",
+        "userDescription": "List all projects available in SAP Cloud ALM",
         "modelDescription": "List all projects available in SAP Cloud ALM. Returns project id, name, and status. Use this to discover available projects before listing their documents.",
+        "canBeReferencedInPrompt": true,
         "tags": ["cloud-alm"],
         "inputSchema": {
           "type": "object",
@@ -75,7 +87,11 @@
       {
         "name": "list_calm_project_documents",
         "displayName": "List Cloud ALM Project Documents",
+        "toolReferenceName": "calmListDocuments",
+        "icon": "$(files)",
+        "userDescription": "List all documents in a specific Cloud ALM project",
         "modelDescription": "List all documents in a specific Cloud ALM project. Returns displayId, title, uuid, and modifiedAt for each document. Use this to browse all documents in a project.",
+        "canBeReferencedInPrompt": true,
         "tags": ["cloud-alm"],
         "inputSchema": {
           "type": "object",
