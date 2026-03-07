@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../../api/calmApiClient';
 import { AuthService } from '../../auth/authService';
+import { getErrorMessage } from '../../utils';
 
 interface ListProjectDocumentsInput {
     projectId: string;
@@ -25,7 +26,7 @@ export async function listProjectDocumentsCore(
         }));
         return JSON.stringify(results, null, 2);
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = getErrorMessage(error);
         return `Error listing documents: ${message}`;
     }
 }

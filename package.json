@@ -125,15 +125,10 @@
           "default": "underline",
           "description": "Style used to highlight detected patterns"
         },
-        "cloudAlmLink.clientId": {
+        "cloudAlmLink.tokenUrl": {
           "type": "string",
           "default": "",
-          "description": "OAuth2 Client ID for Cloud ALM API access"
-        },
-        "cloudAlmLink.clientSecret": {
-          "type": "string",
-          "default": "",
-          "description": "OAuth2 Client Secret for Cloud ALM API access"
+          "description": "Custom OAuth2 token URL (leave empty to auto-derive from tenant/region)"
         }
       }
     },
@@ -167,6 +162,14 @@
       {
         "command": "cloudAlmLink.saveProjectDocumentsLocal",
         "title": "Cloud ALM Link: Save All Project Documents Locally"
+      },
+      {
+        "command": "cloudAlmLink.setCredentials",
+        "title": "Cloud ALM Link: Set Credentials"
+      },
+      {
+        "command": "cloudAlmLink.clearCredentials",
+        "title": "Cloud ALM Link: Clear Credentials"
       }
     ],
     "views": {
@@ -190,12 +193,12 @@
         {
           "command": "cloudAlmLink.saveDocumentLocal",
           "when": "view == cloudAlmExplorer && viewItem == document",
-          "group": "inline"
+          "group": "7_modification"
         },
         {
           "command": "cloudAlmLink.saveProjectDocumentsLocal",
           "when": "view == cloudAlmExplorer && viewItem == project",
-          "group": "inline"
+          "group": "7_modification"
         }
       ],
       "view/title": [

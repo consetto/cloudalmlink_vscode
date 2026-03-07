@@ -11,7 +11,10 @@ export interface HttpRequestOptions {
     method?: string;
     headers?: Record<string, string>;
     body?: string;
+    timeoutMs?: number;
 }
+
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 export function request(options: HttpRequestOptions): Promise<HttpResponse> {
     return new Promise((resolve, reject) => {
@@ -25,6 +28,7 @@ export function request(options: HttpRequestOptions): Promise<HttpResponse> {
             path: url.pathname + url.search,
             method: options.method || 'GET',
             headers: options.headers || {},
+            timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         };
 
         const req = transport.request(reqOptions, (res) => {
@@ -38,7 +42,22 @@ export function request(options: HttpRequestOptions): Promise<HttpResponse> {
             });
         });
 
-        req.on('error', reject);
+        req.on('timeout', () => {
+            req.destroy();
+            reject(new Error(`Request timed out after ${options.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms`));
+        });
+
+        req.on('error', (err) => {
+            if (err.message.includes('ENOTFOUND')) {
+                reject(new Error(`Could not resolve hostname: ${url.hostname}`));
+            } else if (err.message.includes('ECONNREFUSED')) {
+                reject(new Error(`Connection refused: ${url.hostname}:${url.port || (isHttps ? 443 : 80)}`));
+            } else if (err.message.includes('ECONNRESET')) {
+                reject(new Error('Connection was reset by the server'));
+            } else {
+                reject(err);
+            }
+        });
 
         if (options.body) {
             req.write(options.body);

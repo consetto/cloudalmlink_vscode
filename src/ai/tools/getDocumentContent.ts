@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { CalmApiClient } from '../../api/calmApiClient';
 import { AuthService } from '../../auth/authService';
 import { htmlToText } from '../htmlToText';
+import { getErrorMessage } from '../../utils';
 
 interface GetDocumentContentInput {
     documentId: string;
@@ -43,7 +44,7 @@ export async function getDocumentContentCore(
 
         return header + plainText;
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = getErrorMessage(error);
         return `Error fetching document: ${message}`;
     }
 }

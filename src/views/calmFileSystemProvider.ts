@@ -15,7 +15,7 @@ export class CalmFileSystemProvider implements vscode.FileSystemProvider {
         return new vscode.Disposable(() => {});
     }
 
-    async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
+    async stat(_uri: vscode.Uri): Promise<vscode.FileStat> {
         return {
             type: vscode.FileType.File,
             ctime: 0,

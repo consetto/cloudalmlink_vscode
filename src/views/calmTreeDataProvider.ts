@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../api/calmApiClient';
 import { CalmProject, CalmDocument } from '../api/types';
+import { getErrorMessage } from '../utils';
 
-type CalmTreeItemType = 'project' | 'document';
+type CalmTreeItemType = 'project' | 'document' | 'error';
 
 export class CalmTreeItem extends vscode.TreeItem {
     constructor(
@@ -22,6 +23,13 @@ export class CalmTreeItem extends vscode.TreeItem {
         if (itemType === 'project') {
             this.iconPath = new vscode.ThemeIcon('folder');
             this.contextValue = 'project';
+        } else if (itemType === 'error') {
+            this.iconPath = new vscode.ThemeIcon('error');
+            this.contextValue = 'error';
+            this.command = {
+                command: 'cloudAlmLink.refreshTree',
+                title: 'Retry',
+            };
         } else {
             this.iconPath = new vscode.ThemeIcon('file');
             this.contextValue = 'document';
@@ -81,9 +89,9 @@ export class CalmTreeDataProvider implements vscode.TreeDataProvider<CalmTreeIte
                 (p) => new CalmTreeItem(p.name, 'project', p.id),
             );
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error);
             vscode.window.showErrorMessage(`Failed to load projects: ${message}`);
-            return [];
+            return [new CalmTreeItem('Failed to load projects — click to retry', 'error')];
         }
     }
 
@@ -105,9 +113,9 @@ export class CalmTreeDataProvider implements vscode.TreeDataProvider<CalmTreeIte
                 ),
             );
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error);
             vscode.window.showErrorMessage(`Failed to load documents: ${message}`);
-            return [];
+            return [new CalmTreeItem('Failed to load documents — click to retry', 'error')];
         }
     }
 

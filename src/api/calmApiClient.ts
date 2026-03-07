@@ -1,3 +1,4 @@
+import * as vscode from 'vscode';
 import { ConfigurationManager } from '../configurationManager';
 import { AuthService } from '../auth/authService';
 import { request } from './httpClient';
@@ -6,38 +7,40 @@ import { CalmProject, CalmDocument } from './types';
 export class CalmApiClient {
     private readonly configManager: ConfigurationManager;
     private readonly authService: AuthService;
+    private readonly outputChannel: vscode.OutputChannel;
 
-    constructor(configManager: ConfigurationManager, authService: AuthService) {
+    constructor(configManager: ConfigurationManager, authService: AuthService, outputChannel: vscode.OutputChannel) {
         this.configManager = configManager;
         this.authService = authService;
+        this.outputChannel = outputChannel;
     }
 
     async getProjects(): Promise<CalmProject[]> {
         const baseUrl = this.configManager.getProjectsApiBaseUrl();
-        const data = await this.authenticatedGet(`${baseUrl}/projects`);
+        const data = await this.authenticatedGet<CalmProject[] | { value: CalmProject[] }>(`${baseUrl}/projects`);
         return Array.isArray(data) ? data : data.value || [];
     }
 
     async getDocuments(projectId: string): Promise<CalmDocument[]> {
         const baseUrl = this.configManager.getDocumentsApiBaseUrl();
         const filter = encodeURIComponent(`projectId eq ${projectId}`);
-        const data = await this.authenticatedGet(`${baseUrl}/Documents?$filter=${filter}`);
-        return data.value || data;
+        const data = await this.authenticatedGet<CalmDocument[] | { value: CalmDocument[] }>(`${baseUrl}/Documents?$filter=${filter}`);
+        return Array.isArray(data) ? data : data.value || [];
     }
 
     async getDocument(uuid: string): Promise<CalmDocument> {
         const baseUrl = this.configManager.getDocumentsApiBaseUrl();
-        return this.authenticatedGet(`${baseUrl}/Documents/${uuid}`);
+        return this.authenticatedGet<CalmDocument>(`${baseUrl}/Documents/${uuid}`);
     }
 
     async searchDocuments(term: string): Promise<CalmDocument[]> {
         const baseUrl = this.configManager.getDocumentsApiBaseUrl();
         const search = encodeURIComponent(term);
-        const data = await this.authenticatedGet(`${baseUrl}/Documents?$search=${search}`);
-        return data.value || data;
+        const data = await this.authenticatedGet<CalmDocument[] | { value: CalmDocument[] }>(`${baseUrl}/Documents?$search=${search}`);
+        return Array.isArray(data) ? data : data.value || [];
     }
 
-    private async authenticatedGet(url: string): Promise<any> {
+    private async authenticatedGet<T>(url: string): Promise<T> {
         const token = await this.authService.getAccessToken();
 
         const response = await request({
@@ -49,7 +52,6 @@ export class CalmApiClient {
         });
 
         if (response.statusCode === 401) {
-            // Retry once after token refresh
             this.authService.clearToken();
             const newToken = await this.authService.getAccessToken();
             const retryResponse = await request({
@@ -60,15 +62,25 @@ export class CalmApiClient {
                 },
             });
             if (retryResponse.statusCode >= 400) {
-                throw new Error(`API request failed (${retryResponse.statusCode}): ${retryResponse.body}`);
+                this.outputChannel.appendLine(`API error (retry) ${retryResponse.statusCode}: ${retryResponse.body}`);
+                throw new Error(`API request failed (HTTP ${retryResponse.statusCode})`);
             }
-            return JSON.parse(retryResponse.body);
+            return this.parseResponseBody<T>(retryResponse.body);
         }
 
         if (response.statusCode >= 400) {
-            throw new Error(`API request failed (${response.statusCode}): ${response.body}`);
+            this.outputChannel.appendLine(`API error ${response.statusCode}: ${response.body}`);
+            throw new Error(`API request failed (HTTP ${response.statusCode})`);
         }
 
-        return JSON.parse(response.body);
+        return this.parseResponseBody<T>(response.body);
+    }
+
+    private parseResponseBody<T>(body: string): T {
+        const parsed = JSON.parse(body);
+        if (parsed === null || parsed === undefined) {
+            throw new Error('API returned an empty response');
+        }
+        return parsed as T;
     }
 }
