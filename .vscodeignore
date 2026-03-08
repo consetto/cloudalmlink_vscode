@@ -7,8 +7,11 @@ tsconfig.json
 # Development configuration
 .vscode/**
 
-# Node modules
-node_modules/**
+# Dev-only node modules (keep runtime dependencies)
+node_modules/@types/**
+node_modules/@typescript-eslint/**
+node_modules/eslint/**
+node_modules/typescript/**
 
 # Git files
 .git/**

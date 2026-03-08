@@ -1,8 +1,8 @@
 # Cloud ALM Link for VS Code
 
-Cloud ALM Link integrates SAP Cloud ALM with Visual Studio Code, allowing you to navigate seamlessly between your development environment and Cloud ALM.
+Cloud ALM Link integrates SAP Cloud ALM with Visual Studio Code to support the modern development lifecycle for all SAP technologies and different development approaches, especially leveraging AI.
 
-This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/), providing the same Cloud ALM integration experience for VS Code users.
+This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/). While the ADT version helps developers understand code history, access documentation, and manage deployment, Cloud ALM Link for VS Code focuses on bridging Cloud ALM content with AI-assisted development workflows.
 
 ## Prerequisites
 
@@ -128,6 +128,7 @@ When GitHub Copilot Chat is available, the extension registers tools you can ref
 
 ## Related Projects
 
+- [GitHub Repository](https://github.com/consetto/cloudalmlink_vscode)
 - [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/) — Eclipse/ADT integration for SAP ABAP developers
 
 ## License

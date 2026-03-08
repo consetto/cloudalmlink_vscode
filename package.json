@@ -2,7 +2,7 @@
   "name": "cloud-alm-link",
   "displayName": "Cloud ALM Link for VS Code",
   "description": "Detect and navigate to Cloud ALM items (features and tasks) directly from your source code",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "consetto",
   "license": "Apache-2.0",
   "repository": {
@@ -415,10 +415,12 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && npm run check-deps",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "lint": "eslint src --ext ts"
+    "lint": "eslint src --ext ts",
+    "check-deps": "node -e \"const deps=Object.keys(require('./package.json').dependencies||{});const missing=deps.filter(d=>{try{require.resolve(d);return false}catch{return true}});if(missing.length){console.error('Missing runtime dependencies: '+missing.join(', '));process.exit(1)}\"",
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.x",
