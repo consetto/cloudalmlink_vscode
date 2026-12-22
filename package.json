@@ -349,6 +349,18 @@
       {
         "command": "cloudAlmLink.clearCredentials",
         "title": "Cloud ALM Link: Clear Credentials"
+      },
+      {
+        "command": "cloudAlmLink.openFeatureForTransport",
+        "title": "Cloud ALM Link: Open Feature for Transport..."
+      },
+      {
+        "command": "cloudAlmLink.openOrganizerTransport",
+        "title": "Open in Cloud ALM"
+      },
+      {
+        "command": "cloudAlmLink.openTimelineTransport",
+        "title": "Open in Cloud ALM"
       }
     ],
     "views": {
@@ -398,6 +410,16 @@
           "command": "cloudAlmLink.saveAllDevelopmentsLocal",
           "when": "view == cloudAlmExplorer && viewItem == category",
           "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.openOrganizerTransport",
+          "when": "view == adt-vscode.transportOrganizer && viewItem =~ /transport\\.copyRequestNumber/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "cloudAlmLink.openTimelineTransport",
+          "when": "view == adt-vscode.abapTimeline && viewItem == versionItemWithRequest",
+          "group": "1_open@9"
         }
       ],
       "view/title": [
@@ -411,6 +433,16 @@
           "when": "view == cloudAlmExplorer",
           "group": "navigation"
         }
+      ],
+      "commandPalette": [
+        {
+          "command": "cloudAlmLink.openOrganizerTransport",
+          "when": "false"
+        },
+        {
+          "command": "cloudAlmLink.openTimelineTransport",
+          "when": "false"
+        }
       ]
     }
   },
@@ -420,7 +452,8 @@
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --ext ts",
     "check-deps": "node -e \"const deps=Object.keys(require('./package.json').dependencies||{});const missing=deps.filter(d=>{try{require.resolve(d);return false}catch{return true}});if(missing.length){console.error('Missing runtime dependencies: '+missing.join(', '));process.exit(1)}\"",
-    "package": "vsce package"
+    "package": "vsce package",
+    "test": "npm run compile && node --test out/test/*.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.x",

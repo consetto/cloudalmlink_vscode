@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { ConfigurationManager } from '../configurationManager';
 import { AuthService } from '../auth/authService';
-import { request } from './httpClient';
+import { request, HttpResponse } from './httpClient';
+import { isCalmId } from '../calmIds';
 import { CalmProject, CalmDocument, CalmFeature, CalmDevelopment } from './types';
 
 export class CalmApiClient {
@@ -61,6 +62,37 @@ export class CalmApiClient {
         return Array.isArray(data) ? data : data.value || [];
     }
 
+    /**
+     * Returns the feature a transport request is assigned to.
+     *
+     * @param transportId The request number, e.g. "A4HK900020"; Cloud ALM does not know tasks
+     * @returns The feature, or undefined if Cloud ALM has none for the transport
+     * @throws If Cloud ALM could not be asked, which must not be shown as "no feature"
+     */
+    async getFeatureOfTransport(transportId: string): Promise<CalmFeature | undefined> {
+        const baseUrl = this.configManager.getFeaturesApiBaseUrl();
+        const response = await this.authenticatedRequest(`${baseUrl}/Transports/${encodeURIComponent(transportId)}/parent`);
+
+        switch (response.statusCode) {
+            case 200: {
+                const feature = this.parseResponseBody<CalmFeature>(response.body);
+                if (!isCalmId(feature.displayId)) {
+                    throw new Error('API returned a feature without a valid ID');
+                }
+                return feature;
+            }
+            case 204:
+            case 404:
+                return undefined;
+            case 401:
+            case 403:
+                throw new Error(`Cloud ALM refused access (HTTP ${response.statusCode}). Check the credentials and the calm-api.features.read scope.`);
+            default:
+                this.outputChannel.appendLine(`API error ${response.statusCode}: ${response.body}`);
+                throw new Error(`API request failed (HTTP ${response.statusCode})`);
+        }
+    }
+
     // Developments (Library) API
 
     async getDevelopments(): Promise<CalmDevelopment[]> {
@@ -82,39 +114,30 @@ export class CalmApiClient {
     }
 
     private async authenticatedGet<T>(url: string): Promise<T> {
-        const token = await this.authService.getAccessToken();
-
-        const response = await request({
-            url,
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json',
-            },
-        });
-
-        if (response.statusCode === 401) {
-            this.authService.clearToken();
-            const newToken = await this.authService.getAccessToken();
-            const retryResponse = await request({
-                url,
-                headers: {
-                    'Authorization': `Bearer ${newToken}`,
-                    'Accept': 'application/json',
-                },
-            });
-            if (retryResponse.statusCode >= 400) {
-                this.outputChannel.appendLine(`API error (retry) ${retryResponse.statusCode}: ${retryResponse.body}`);
-                throw new Error(`API request failed (HTTP ${retryResponse.statusCode})`);
-            }
-            return this.parseResponseBody<T>(retryResponse.body);
-        }
-
+        const response = await this.authenticatedRequest(url);
         if (response.statusCode >= 400) {
             this.outputChannel.appendLine(`API error ${response.statusCode}: ${response.body}`);
             throw new Error(`API request failed (HTTP ${response.statusCode})`);
         }
-
         return this.parseResponseBody<T>(response.body);
+    }
+
+    /** Sends a GET request; a rejected token is renewed once. */
+    private async authenticatedRequest(url: string): Promise<HttpResponse> {
+        const send = async (): Promise<HttpResponse> => request({
+            url,
+            headers: {
+                'Authorization': `Bearer ${await this.authService.getAccessToken()}`,
+                'Accept': 'application/json',
+            },
+        });
+
+        const response = await send();
+        if (response.statusCode !== 401) {
+            return response;
+        }
+        this.authService.clearToken();
+        return send();
     }
 
     private parseResponseBody<T>(body: string): T {

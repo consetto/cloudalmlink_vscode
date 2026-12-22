@@ -97,6 +97,14 @@ export class ConfigurationManager {
             return `${baseUrl}/launchpad#task-management?sap-app-origin-hint=&/taskDetail/${itemId}`;
         }
 
+        if (itemId.startsWith('7-')) {
+            return `${baseUrl}/launchpad#DocumentationObject-manage?sap-ui-app-id-hint=com.sap.calm.imp.sd.docu.ui&/Documents('${itemId}')`;
+        }
+
+        if (itemId.startsWith('15-')) {
+            return `${baseUrl}/launchpad#library-management?sap-ui-app-id-hint=com.sap.calm.imp.lib.ui&/LibraryElement('${itemId}')`;
+        }
+
         return '';
     }
 

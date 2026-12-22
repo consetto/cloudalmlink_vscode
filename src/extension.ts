@@ -1,12 +1,14 @@
 import * as vscode from 'vscode';
 import { ConfigurationManager } from './configurationManager';
-import { PatternDetector } from './patternDetector';
+import { OPEN_ITEM_COMMAND, PatternDetector } from './patternDetector';
+import { isCalmId } from './calmIds';
 import { AuthService } from './auth/authService';
 import { CalmApiClient } from './api/calmApiClient';
 import { CalmTreeDataProvider } from './views/calmTreeDataProvider';
 import { CalmFileSystemProvider } from './views/calmFileSystemProvider';
 import { registerLmTools } from './ai/lmToolRegistry';
 import { registerSaveLocalCommands } from './commands/saveLocal';
+import { registerOpenTransportCommands } from './commands/openTransport';
 import { getErrorMessage } from './utils';
 
 let configManager: ConfigurationManager;
@@ -45,6 +47,7 @@ export function activate(context: vscode.ExtensionContext): void {
     registerCloudAlmCommands(context);
     registerCredentialCommands(context);
     registerSaveLocalCommands(context, apiClient, authService);
+    registerOpenTransportCommands(context, apiClient, authService, outputChannel, openItem);
     registerEventListeners(context);
 
     updateActiveEditor();
@@ -53,6 +56,8 @@ export function activate(context: vscode.ExtensionContext): void {
 function registerNavigateCommand(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         vscode.commands.registerCommand('cloudAlmLink.navigateToItem', navigateToItem),
+        vscode.commands.registerCommand(OPEN_ITEM_COMMAND, openItem),
+        vscode.languages.registerDocumentLinkProvider('*', patternDetector),
     );
 }
 
@@ -126,6 +131,15 @@ async function navigateToItem(): Promise<void> {
         return;
     }
 
+    await openItem(pattern);
+}
+
+/** Opens a Cloud ALM item in the browser. The ID may come from a link, so it is checked. */
+async function openItem(itemId: unknown): Promise<void> {
+    if (!isCalmId(itemId)) {
+        return;
+    }
+
     if (!configManager.isConfigured()) {
         const action = await vscode.window.showWarningMessage(
             'Cloud ALM Link is not configured. Please set the tenant in settings.',
@@ -137,13 +151,8 @@ async function navigateToItem(): Promise<void> {
         return;
     }
 
-    const url = configManager.buildItemUrl(pattern);
-    if (!url) {
-        vscode.window.showErrorMessage(`Unable to build URL for pattern: ${pattern}`);
-        return;
-    }
-
     try {
+        const url = configManager.buildItemUrl(itemId);
         await vscode.env.openExternal(vscode.Uri.parse(url));
     } catch (error) {
         vscode.window.showErrorMessage(`Failed to open URL: ${getErrorMessage(error)}`);

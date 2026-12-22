@@ -57,8 +57,22 @@ The extension detects Cloud ALM IDs in your source code and makes them clickable
 
 - **Features**: IDs matching `6-XXXXX` (e.g., `6-1234`)
 - **Tasks/Requirements**: IDs matching `3-XXXXX` (e.g., `3-144444`)
+- **Documents**: IDs matching `7-XXXXX` (e.g., `7-5678`)
+- **Library elements**: IDs matching `15-XXXXX` (e.g., `15-9012`)
 
-Hover over a detected ID to see a tooltip with a link to open the item in Cloud ALM. You can also right-click and select **Navigate to Cloud ALM Item**.
+**Ctrl+click** (**Cmd+click** on macOS) an ID to open the item in Cloud ALM, or hover over it to see a tooltip with a link. In ABAP source code, only IDs in comments are detected. You can also right-click and select **Navigate to Cloud ALM Item**.
+
+### Open the Feature of a Transport
+
+With SAP's [ABAP development tools for VS Code](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) installed, open the Cloud ALM feature a transport is assigned to:
+
+- **ABAP Transport Organizer**: right-click a transport request and select **Open in Cloud ALM**
+- **ABAP Timeline**: right-click a version of the active object and select **Open in Cloud ALM**
+- **Without ADT**: run **Cloud ALM Link: Open Feature for Transport...** and enter the number
+
+This needs [API credentials](#api-credentials). Cloud ALM assigns features to transport requests, not to their tasks. If a version names a task, open its request from the Transport Organizer.
+
+The number is read through ADT's *Copy Request Number* command. Text in your clipboard is restored afterwards; other content, such as an image, is not.
 
 ### Cloud ALM Explorer
 
@@ -105,6 +119,7 @@ When GitHub Copilot Chat is available, the extension registers tools you can ref
 | `Cloud ALM Link: Refresh Explorer` | Reload projects and items |
 | `Cloud ALM Link: Set Credentials` | Store OAuth2 client ID and secret |
 | `Cloud ALM Link: Clear Credentials` | Remove stored credentials |
+| `Cloud ALM Link: Open Feature for Transport...` | Open the feature a transport request is assigned to |
 | `Cloud ALM Link: Search for Document` | Search and open documents by keyword |
 | `Cloud ALM Link: Search for Feature` | Search and open features by keyword |
 | `Cloud ALM Link: Search for Development` | Search and open developments by keyword |
