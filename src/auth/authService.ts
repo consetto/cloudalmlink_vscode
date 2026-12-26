@@ -60,6 +60,7 @@ export class AuthService {
     async setCredentials(clientId: string, clientSecret: string): Promise<void> {
         await this.secrets.store('cloudAlmLink.clientId', clientId);
         await this.secrets.store('cloudAlmLink.clientSecret', clientSecret);
+        this.clearToken();
     }
 
     async clearCredentials(): Promise<void> {

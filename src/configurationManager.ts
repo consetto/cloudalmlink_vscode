@@ -8,12 +8,12 @@
  */
 
 import * as vscode from 'vscode';
+import { getAuthRegion, isValidRegion } from './region';
 
 /** Available highlight styles for Cloud ALM patterns */
 export type HighlightStyle = 'underline' | 'background' | 'border';
 
 const VALID_TENANT_RE = /^[a-zA-Z0-9-]+$/;
-const VALID_REGIONS = new Set(['eu10', 'eu20', 'us10', 'us20', 'ap10', 'ap20']);
 
 export class ConfigurationManager {
     private static readonly SECTION = 'cloudAlmLink';
@@ -62,8 +62,8 @@ export class ConfigurationManager {
     }
 
     private validateRegion(region: string): string {
-        if (!VALID_REGIONS.has(region)) {
-            throw new Error(`Invalid region "${region}": must be one of ${[...VALID_REGIONS].join(', ')}`);
+        if (!isValidRegion(region)) {
+            throw new Error(`Invalid region "${region}": must be a region such as eu10 or eu10-004`);
         }
         return region;
     }
@@ -123,7 +123,7 @@ export class ConfigurationManager {
         }
         const tenant = this.validateTenant(this.getTenant());
         const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.authentication.${region}.hana.ondemand.com/oauth/token`;
+        return `https://${tenant}.authentication.${getAuthRegion(region)}.hana.ondemand.com/oauth/token`;
     }
 
     getDocumentsApiBaseUrl(): string {

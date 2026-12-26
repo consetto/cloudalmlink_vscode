@@ -250,15 +250,9 @@
         "cloudAlmLink.region": {
           "type": "string",
           "default": "eu10",
-          "description": "Cloud ALM Region (e.g., 'eu10', 'us10')",
-          "enum": [
-            "eu10",
-            "eu20",
-            "us10",
-            "us20",
-            "ap10",
-            "ap20"
-          ]
+          "description": "Cloud ALM region as in your Cloud ALM URL (e.g., 'eu10', 'eu10-004', 'us10')",
+          "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
+          "patternErrorMessage": "Enter a region such as eu10 or eu10-004"
         },
         "cloudAlmLink.enableHighlighting": {
           "type": "boolean",

@@ -81,6 +81,10 @@ function registerEventListeners(context: vscode.ExtensionContext): void {
         vscode.workspace.onDidChangeConfiguration(event => {
             if (event.affectsConfiguration('cloudAlmLink')) {
                 configManager.reload();
+                if (['tenant', 'region', 'tokenUrl'].some(key => event.affectsConfiguration(`cloudAlmLink.${key}`))) {
+                    // The token belongs to the previous tenant
+                    authService.clearToken();
+                }
                 patternDetector.updateDecorationType();
                 updateAllEditors();
             }

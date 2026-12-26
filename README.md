@@ -31,7 +31,7 @@ Alternatively, install from the [Visual Studio Marketplace](https://marketplace.
 Open VS Code Settings (**Ctrl+,** / **Cmd+,**) and search for **Cloud ALM Link**:
 
 - **Tenant** — Your Cloud ALM tenant name (e.g., `mycompany`)
-- **Region** — Your Cloud ALM region (e.g., `eu10`, `us10`)
+- **Region** — Your Cloud ALM region as in your Cloud ALM URL (e.g., `eu10`, `eu10-004`, `us10`)
 
 These are required for code pattern detection (clickable Cloud ALM IDs).
 
