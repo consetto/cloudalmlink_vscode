@@ -73,6 +73,7 @@ export class AuthService {
         if (!tokenUrl.startsWith('https://')) {
             throw new Error('Token URL must use HTTPS');
         }
+        this.outputChannel.appendLine('Reading credentials from SecretStorage');
         const clientId = await this.secrets.get('cloudAlmLink.clientId');
         const clientSecret = await this.secrets.get('cloudAlmLink.clientSecret');
 
@@ -84,6 +85,7 @@ export class AuthService {
         const body = 'grant_type=client_credentials';
 
         try {
+            this.outputChannel.appendLine(`Requesting token from ${new URL(tokenUrl).host}`);
             const response = await request({
                 url: tokenUrl,
                 method: 'POST',
@@ -93,6 +95,8 @@ export class AuthService {
                 },
                 body,
             });
+
+            this.outputChannel.appendLine(`Token endpoint answered HTTP ${response.statusCode}`);
 
             if (response.statusCode !== 200) {
                 this.outputChannel.appendLine(`Auth error response: ${response.body}`);

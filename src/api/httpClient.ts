@@ -19,6 +19,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 export function request(options: HttpRequestOptions): Promise<HttpResponse> {
     return new Promise((resolve, reject) => {
         const url = new URL(options.url);
+        const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
         const isHttps = url.protocol === 'https:';
         const transport = isHttps ? https : http;
 
@@ -27,13 +28,22 @@ export function request(options: HttpRequestOptions): Promise<HttpResponse> {
             port: url.port || (isHttps ? 443 : 80),
             path: url.pathname + url.search,
             method: options.method || 'GET',
-            headers: options.headers || {},
-            timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+            headers: {
+                ...options.headers,
+                // Without a length Node sends the body chunked, which not every gateway accepts
+                ...(options.body ? { 'Content-Length': String(Buffer.byteLength(options.body)) } : {}),
+            },
         };
 
+        /** What the request is waiting for; named in the error if that takes too long. */
+        let waitingFor = 'a connection';
+
         const req = transport.request(reqOptions, (res) => {
+            waitingFor = 'the rest of the response';
             const chunks: Buffer[] = [];
             res.on('data', (chunk: Buffer) => chunks.push(chunk));
+            // Once the response has started, a lost connection is reported here, not on the request
+            res.on('error', () => reject(new Error('Connection was interrupted during the response')));
             res.on('end', () => {
                 resolve({
                     statusCode: res.statusCode || 0,
@@ -42,10 +52,16 @@ export function request(options: HttpRequestOptions): Promise<HttpResponse> {
             });
         });
 
-        req.on('timeout', () => {
+        // Limits the whole request. The timeout option of Node only limits the idle time of a
+        // connected socket, so a stalled connection setup or a trickling response would never end.
+        const deadline = setTimeout(() => {
+            reject(new Error(`Request timed out after ${timeoutMs}ms while waiting for ${waitingFor}`));
             req.destroy();
-            reject(new Error(`Request timed out after ${options.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms`));
+        }, timeoutMs);
+        req.on('socket', socket => {
+            socket.once(isHttps ? 'secureConnect' : 'connect', () => { waitingFor = 'a response'; });
         });
+        req.on('close', () => clearTimeout(deadline));
 
         req.on('error', (err) => {
             if (err.message.includes('ENOTFOUND')) {
