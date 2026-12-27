@@ -5,6 +5,8 @@ import { request, HttpResponse } from './httpClient';
 import { isCalmId } from '../calmIds';
 import { CalmProject, CalmDocument, CalmFeature, CalmDevelopment } from './types';
 
+const UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export class CalmApiClient {
     private readonly configManager: ConfigurationManager;
     private readonly authService: AuthService;
@@ -32,6 +34,19 @@ export class CalmApiClient {
     async getDocument(uuid: string): Promise<CalmDocument> {
         const baseUrl = this.configManager.getDocumentsApiBaseUrl();
         return this.authenticatedGet<CalmDocument>(`${baseUrl}/Documents/${uuid}`);
+    }
+
+    /** Returns the UUID of the document with a display ID such as "7-12", or undefined if there is none. */
+    async getDocumentUuid(displayId: string): Promise<string | undefined> {
+        const baseUrl = this.configManager.getDocumentsApiBaseUrl();
+        const filter = encodeURIComponent(`displayId eq '${displayId}'`);
+        const data = await this.authenticatedGet<CalmDocument[] | { value: CalmDocument[] }>(`${baseUrl}/Documents?$filter=${filter}`);
+        const documents = Array.isArray(data) ? data : data.value || [];
+        const uuid = documents.find(document => document.displayId === displayId)?.uuid;
+        if (uuid !== undefined && !UUID_RE.test(uuid)) {
+            throw new Error('API returned a document without a valid UUID');
+        }
+        return uuid;
     }
 
     async searchDocuments(term: string): Promise<CalmDocument[]> {

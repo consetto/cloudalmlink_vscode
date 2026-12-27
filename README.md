@@ -57,7 +57,7 @@ The extension detects Cloud ALM IDs in your source code and makes them clickable
 
 - **Features**: IDs matching `6-XXXXX` (e.g., `6-1234`)
 - **Tasks/Requirements**: IDs matching `3-XXXXX` (e.g., `3-144444`)
-- **Documents**: IDs matching `7-XXXXX` (e.g., `7-5678`)
+- **Documents**: IDs matching `7-XXXXX` (e.g., `7-5678`); opening them needs [API credentials](#api-credentials)
 - **Library elements**: IDs matching `15-XXXXX` (e.g., `15-9012`)
 
 **Ctrl+click** (**Cmd+click** on macOS) an ID to open the item in Cloud ALM, or hover over it to see a tooltip with a link. In ABAP source code, only IDs in comments are detected. You can also right-click and select **Navigate to Cloud ALM Item**.

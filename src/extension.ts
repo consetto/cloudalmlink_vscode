@@ -156,11 +156,37 @@ async function openItem(itemId: unknown): Promise<void> {
     }
 
     try {
-        const url = configManager.buildItemUrl(itemId);
-        await vscode.env.openExternal(vscode.Uri.parse(url));
+        const url = itemId.startsWith('7-') ? await getDocumentUrl(itemId) : configManager.buildItemUrl(itemId);
+        if (url) {
+            await vscode.env.openExternal(vscode.Uri.parse(url));
+        }
     } catch (error) {
         vscode.window.showErrorMessage(`Failed to open URL: ${getErrorMessage(error)}`);
     }
+}
+
+/** Looks up the document's page; tells the user and returns undefined if that is not possible. */
+async function getDocumentUrl(displayId: string): Promise<string | undefined> {
+    if (!(await authService.isApiConfigured())) {
+        const action = await vscode.window.showWarningMessage(
+            'Cloud ALM Link: Opening a document needs API credentials, because its page is not addressed by the document ID.',
+            'Set Credentials',
+        );
+        if (action === 'Set Credentials') {
+            await vscode.commands.executeCommand('cloudAlmLink.setCredentials');
+        }
+        return undefined;
+    }
+
+    const uuid = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: `Looking up document ${displayId}...` },
+        () => apiClient.getDocumentUuid(displayId),
+    );
+    if (!uuid) {
+        vscode.window.showInformationMessage(`No Cloud ALM document found for ${displayId}.`);
+        return undefined;
+    }
+    return configManager.buildDocumentUrl(uuid);
 }
 
 function registerCloudAlmCommands(context: vscode.ExtensionContext): void {

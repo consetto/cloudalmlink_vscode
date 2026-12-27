@@ -19,7 +19,10 @@ before(async () => {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
     client = new CalmApiClient(
-        { getFeaturesApiBaseUrl: () => `http://127.0.0.1:${port}/v1` } as never,
+        {
+            getFeaturesApiBaseUrl: () => `http://127.0.0.1:${port}/v1`,
+            getDocumentsApiBaseUrl: () => `http://127.0.0.1:${port}/docs`,
+        } as never,
         { getAccessToken: async () => 'token', clearToken: () => { tokensCleared++; } } as never,
         { appendLine: () => undefined } as never,
     );
@@ -56,4 +59,18 @@ test('does not report a failed lookup as no feature', async () => {
     await assert.rejects(lookup({ status: 403 }), /refused access/);
     await assert.rejects(lookup({ status: 500 }), /HTTP 500/);
     await assert.rejects(lookup({ status: 200, body: '{"displayId":"javascript:x"}' }), /valid ID/);
+});
+
+test('finds the UUID of a document by its display ID', async () => {
+    const uuid = '00000000-1111-2222-3333-444444444444';
+    const find = (value: unknown[]) => {
+        answers = [{ status: 200, body: JSON.stringify({ value }) }];
+        paths = [];
+        return client.getDocumentUuid('7-12');
+    };
+    assert.equal(await find([{ uuid, displayId: '7-12' }]), uuid);
+    assert.deepEqual(paths.map(decodeURIComponent), ["/docs/Documents?$filter=displayId eq '7-12'"]);
+    assert.equal(await find([]), undefined);
+    assert.equal(await find([{ uuid, displayId: '7-120' }]), undefined);
+    await assert.rejects(find([{ uuid: "x')", displayId: '7-12' }]), /valid UUID/);
 });
