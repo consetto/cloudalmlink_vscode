@@ -70,7 +70,7 @@ With SAP's [ABAP development tools for VS Code](https://marketplace.visualstudio
 - **ABAP Timeline**: right-click a version of the active object and select **Open in Cloud ALM**
 - **Without ADT**: run **Cloud ALM Link: Open Feature for Transport...** and enter the number
 
-This needs [API credentials](#api-credentials). Cloud ALM assigns features to transport requests, not to their tasks. If a version names a task, open its request from the Transport Organizer.
+This needs [API credentials](#api-credentials). For a transport of copies titled `ToC from <request>: ...`, the feature of the original request is opened. Cloud ALM assigns features to transport requests, not to their tasks. If a version names a task, open its request from the Transport Organizer.
 
 The number is read through ADT's *Copy Request Number* command. Text in your clipboard is restored afterwards; other content, such as an image, is not.
 

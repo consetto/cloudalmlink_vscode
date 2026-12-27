@@ -4,6 +4,7 @@ import { CalmApiClient } from '../api/calmApiClient';
 import { CalmFeature } from '../api/types';
 import { readRequestNumber, RequestNumberHost } from '../adt/requestNumberReader';
 import { parseTransportNumber } from '../adt/transportNumber';
+import { describeRow, findOriginalTransport } from '../adt/transportOfCopies';
 import { getErrorMessage } from '../utils';
 
 /** Commands of SAP's ADT extension (SAPSE.adt-vscode); not a public contract, may change. */
@@ -25,10 +26,11 @@ export function registerOpenTransportCommands(
     outputChannel: vscode.OutputChannel,
     openItem: (itemId: string) => Promise<void>,
 ): void {
-    async function openFeature(transportId: string, notFoundHint: string): Promise<void> {
+    /** Returns whether a feature was opened. */
+    async function openFeature(transportId: string, notFoundHint: string): Promise<boolean> {
         if (!(await authService.isApiConfigured())) {
             await showNotConfigured();
-            return;
+            return false;
         }
 
         let feature: CalmFeature | undefined;
@@ -41,19 +43,27 @@ export function registerOpenTransportCommands(
             vscode.window.showErrorMessage(
                 `The feature of transport ${transportId} could not be retrieved: ${getErrorMessage(error)}`,
             );
-            return;
+            return false;
         }
 
         if (!feature) {
             vscode.window.showInformationMessage(
                 `No Cloud ALM feature found for transport ${transportId}.${notFoundHint}`,
             );
-            return;
+            return false;
         }
         await openItem(feature.displayId);
+        return true;
     }
 
     async function openFeatureOfRow(copyCommand: string, notFoundHint: string, rowArgs: unknown[]): Promise<void> {
+        const original = findOriginalTransport(rowArgs[0]);
+        if (original) {
+            outputChannel.appendLine(`Transport of copies: looking up its original ${original}`);
+            await openFeature(original, '');
+            return;
+        }
+
         let transportId: string | undefined;
         if (rowArgs[0]) {
             try {
@@ -66,8 +76,8 @@ export function registerOpenTransportCommands(
             outputChannel.appendLine(`No request number received from ADT command ${copyCommand}`);
             transportId = await askForTransport('The transport could not be read from ADT. Enter its number');
         }
-        if (transportId) {
-            await openFeature(transportId, notFoundHint);
+        if (transportId && !(await openFeature(transportId, notFoundHint)) && rowArgs[0]) {
+            outputChannel.appendLine(`No feature opened for ${transportId}. Fields of the ADT row: ${describeRow(rowArgs[0])}`);
         }
     }
 
