@@ -1,6 +1,7 @@
 import { resetUi, ui, vscode } from './vscodeStub';
 import { beforeEach, mock, test } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as httpClient from '../api/httpClient';
 import { activate } from '../extension';
 import { CalmFileSystemProvider } from '../views/calmFileSystemProvider';
@@ -205,8 +206,7 @@ test('answers the language model', async () => {
 });
 
 test('registers a tool and a command for each declared in package.json', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { contributes } = require('../../package.json');
+    const { contributes } = JSON.parse(readFileSync('package.json', 'utf-8'));
     assert.deepEqual([...ui.tools.keys()].sort(), contributes.languageModelTools.map((t: { name: string }) => t.name).sort());
     for (const { command } of contributes.commands) {
         assert.ok(ui.commands.has(command), command);
