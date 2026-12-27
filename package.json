@@ -2,7 +2,7 @@
   "name": "cloud-alm-link",
   "displayName": "Cloud ALM Link for VS Code",
   "description": "Open SAP Cloud ALM features, tasks and documents from your code and ABAP transports, and use them with AI tools",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "consetto",
   "license": "Apache-2.0",
   "repository": {
