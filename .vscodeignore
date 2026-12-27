@@ -6,12 +6,9 @@ tsconfig.json
 
 # Development configuration
 .vscode/**
-
-# Dev-only node modules (keep runtime dependencies)
-node_modules/@types/**
-node_modules/@typescript-eslint/**
-node_modules/eslint/**
-node_modules/typescript/**
+.vscode-test/**
+.github/**
+scripts/**
 
 # Git files
 .git/**
@@ -21,8 +18,7 @@ node_modules/typescript/**
 *.vsix
 
 # Test files
-**/*.test.ts
-**/*.test.js
+out/test/**
 
 # Documentation source
 *.md
@@ -32,7 +28,5 @@ node_modules/typescript/**
 .editorconfig
 .eslintrc.json
 
-# Type declaration maps (not needed at runtime)
-out/**/*.d.ts
-out/**/*.d.ts.map
+# Source maps (not needed at runtime)
 out/**/*.js.map

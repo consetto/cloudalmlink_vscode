@@ -5,6 +5,7 @@ import { CalmFeature } from '../api/types';
 import { readRequestNumber, RequestNumberHost } from '../adt/requestNumberReader';
 import { parseTransportNumber } from '../adt/transportNumber';
 import { describeRow, findOriginalTransport } from '../adt/transportOfCopies';
+import { ensureApiConfigured } from '../ui';
 import { getErrorMessage } from '../utils';
 
 /** Commands of SAP's ADT extension (SAPSE.adt-vscode); not a public contract, may change. */
@@ -28,8 +29,7 @@ export function registerOpenTransportCommands(
 ): void {
     /** Returns whether a feature was opened. */
     async function openFeature(transportId: string, notFoundHint: string): Promise<boolean> {
-        if (!(await authService.isApiConfigured())) {
-            await showNotConfigured();
+        if (!(await ensureApiConfigured(authService, 'look up the feature of a transport'))) {
             return false;
         }
 
@@ -102,17 +102,4 @@ async function askForTransport(prompt: string): Promise<string | undefined> {
         validateInput: value => parseTransportNumber(value) ? undefined : 'Enter a transport number such as A4HK900020',
     });
     return input === undefined ? undefined : parseTransportNumber(input);
-}
-
-async function showNotConfigured(): Promise<void> {
-    const action = await vscode.window.showWarningMessage(
-        'Cloud ALM Link: Configure tenant, region and credentials to look up the feature of a transport.',
-        'Open Settings',
-        'Set Credentials',
-    );
-    if (action === 'Open Settings') {
-        await vscode.commands.executeCommand('workbench.action.openSettings', 'cloudAlmLink');
-    } else if (action === 'Set Credentials') {
-        await vscode.commands.executeCommand('cloudAlmLink.setCredentials');
-    }
 }

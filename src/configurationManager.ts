@@ -13,6 +13,9 @@ import { getAuthRegion, isValidRegion } from './region';
 /** Available highlight styles for Cloud ALM patterns */
 export type HighlightStyle = 'underline' | 'background' | 'border';
 
+/** Cloud ALM services as they are named in the API path */
+export type CalmService = 'projects' | 'documents' | 'features' | 'crosslibrarydevelopments';
+
 const VALID_TENANT_RE = /^[a-zA-Z0-9-]+$/;
 
 export class ConfigurationManager {
@@ -127,27 +130,8 @@ export class ConfigurationManager {
         return `https://${tenant}.authentication.${getAuthRegion(region)}.hana.ondemand.com/oauth/token`;
     }
 
-    getDocumentsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-documents/v1`;
-    }
-
-    getProjectsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-projects/v1`;
-    }
-
-    getFeaturesApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-features/v1`;
-    }
-
-    getDevelopmentsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-crosslibrarydevelopments/v1`;
+    getApiBaseUrl(service: CalmService): string {
+        this.validateTenant(this.getTenant());
+        return `${this.getBaseUrl()}/api/calm-${service}/v1`;
     }
 }

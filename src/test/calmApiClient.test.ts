@@ -7,7 +7,7 @@ import { CalmApiClient } from '../api/calmApiClient';
 let server: http.Server;
 let answers: { status: number; body?: string }[] = [];
 let paths: string[] = [];
-let tokensCleared = 0;
+let tokensRejected = 0;
 let client: CalmApiClient;
 
 before(async () => {
@@ -20,10 +20,9 @@ before(async () => {
     const { port } = server.address() as AddressInfo;
     client = new CalmApiClient(
         {
-            getFeaturesApiBaseUrl: () => `http://127.0.0.1:${port}/v1`,
-            getDocumentsApiBaseUrl: () => `http://127.0.0.1:${port}/docs`,
+            getApiBaseUrl: (service: string) => `http://127.0.0.1:${port}/${service}`,
         } as never,
-        { getAccessToken: async () => 'token', clearToken: () => { tokensCleared++; } } as never,
+        { getAccessToken: async () => 'token', rejectToken: () => { tokensRejected++; } } as never,
         { appendLine: () => undefined } as never,
     );
 });
@@ -33,7 +32,7 @@ after(() => server.close());
 function lookup(...next: { status: number; body?: string }[]) {
     answers = next;
     paths = [];
-    tokensCleared = 0;
+    tokensRejected = 0;
     return client.getFeatureOfTransport('A4HK900020');
 }
 
@@ -41,7 +40,7 @@ const FEATURE = { status: 200, body: '{"displayId":"6-42","title":"T"}' };
 
 test('returns the feature of the transport', async () => {
     assert.equal((await lookup(FEATURE))?.displayId, '6-42');
-    assert.deepEqual(paths, ['/v1/Transports/A4HK900020/parent']);
+    assert.deepEqual(paths, ['/features/Transports/A4HK900020/parent']);
 });
 
 test('returns undefined if there is no feature', async () => {
@@ -51,7 +50,7 @@ test('returns undefined if there is no feature', async () => {
 
 test('renews a rejected token once', async () => {
     assert.equal((await lookup({ status: 401 }, FEATURE))?.displayId, '6-42');
-    assert.equal(tokensCleared, 1);
+    assert.equal(tokensRejected, 1);
     await assert.rejects(lookup({ status: 401 }, { status: 401 }), /refused access \(HTTP 401\)/);
 });
 
@@ -69,8 +68,19 @@ test('finds the UUID of a document by its display ID', async () => {
         return client.getDocumentUuid('7-12');
     };
     assert.equal(await find([{ uuid, displayId: '7-12' }]), uuid);
-    assert.deepEqual(paths.map(decodeURIComponent), ["/docs/Documents?$filter=displayId eq '7-12'"]);
+    assert.deepEqual(paths.map(decodeURIComponent), ["/documents/Documents?$filter=displayId eq '7-12'"]);
     assert.equal(await find([]), undefined);
     assert.equal(await find([{ uuid, displayId: '7-120' }]), undefined);
     await assert.rejects(find([{ uuid: "x')", displayId: '7-12' }]), /valid UUID/);
+});
+
+test('reads all pages of a list, but not from another host', async () => {
+    const page = (id: number, link?: string) =>
+        ({ status: 200, body: JSON.stringify({ value: [{ displayId: `6-${id}` }], ...(link ? { '@nextLink': link } : {}) }) });
+    answers = [page(1, 'Features?$skiptoken=1'), page(2)];
+    paths = [];
+    assert.equal((await client.getFeatures('p')).length, 2);
+    assert.deepEqual(paths.slice(1), ['/features/Features?$skiptoken=1']);
+    answers = [page(1, 'https://example.com/x')];
+    await assert.rejects(client.getFeatures('p'), /another host/);
 });

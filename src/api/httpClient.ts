@@ -59,7 +59,11 @@ export function request(options: HttpRequestOptions): Promise<HttpResponse> {
             req.destroy();
         }, timeoutMs);
         req.on('socket', socket => {
-            socket.once(isHttps ? 'secureConnect' : 'connect', () => { waitingFor = 'a response'; });
+            if (req.reusedSocket) {
+                waitingFor = 'a response';
+            } else {
+                socket.once(isHttps ? 'secureConnect' : 'connect', () => { waitingFor = 'a response'; });
+            }
         });
         req.on('close', () => clearTimeout(deadline));
 

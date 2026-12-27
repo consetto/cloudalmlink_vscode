@@ -38,6 +38,6 @@ export function findCalmIds(line: string): CalmIdMatch[] {
 
 /** IDs within an ABAP comment: a line starting with "*", or anything after a double quote. */
 export function findCalmIdsInAbapComments(line: string): CalmIdMatch[] {
-    const isCommentLine = line.trimStart().startsWith('*');
-    return findCalmIds(line).filter(match => isCommentLine || line.slice(0, match.start).includes('"'));
+    const commentStart = line.trimStart().startsWith('*') ? 0 : line.indexOf('"');
+    return commentStart < 0 ? [] : findCalmIds(line).filter(match => match.start >= commentStart);
 }

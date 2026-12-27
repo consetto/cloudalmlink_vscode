@@ -5,34 +5,28 @@ import { getErrorMessage } from '../utils';
 
 interface TokenResponse {
     access_token: string;
-    token_type: string;
     expires_in: number;
 }
 
 export class AuthService {
     private accessToken: string | null = null;
-    private tokenExpiresAt: number = 0;
+    private tokenExpiresAt = 0;
     private fetchPromise: Promise<void> | null = null;
-    private readonly configManager: ConfigurationManager;
-    private readonly secrets: vscode.SecretStorage;
-    private readonly outputChannel: vscode.OutputChannel;
 
-    constructor(configManager: ConfigurationManager, secrets: vscode.SecretStorage, outputChannel: vscode.OutputChannel) {
-        this.configManager = configManager;
-        this.secrets = secrets;
-        this.outputChannel = outputChannel;
-    }
+    constructor(
+        private readonly configManager: ConfigurationManager,
+        private readonly secrets: vscode.SecretStorage,
+        private readonly outputChannel: vscode.OutputChannel,
+    ) {}
 
+    /** Requests a new token, so that wrong credentials are noticed. */
     async authenticate(): Promise<void> {
-        await this.fetchToken();
+        await this.renewToken();
     }
 
     async getAccessToken(): Promise<string> {
         if (!this.accessToken || Date.now() >= this.tokenExpiresAt) {
-            if (!this.fetchPromise) {
-                this.fetchPromise = this.fetchToken().finally(() => { this.fetchPromise = null; });
-            }
-            await this.fetchPromise;
+            await this.renewToken();
         }
         if (!this.accessToken) {
             throw new Error('Authentication failed. Please reconnect to Cloud ALM.');
@@ -40,13 +34,22 @@ export class AuthService {
         return this.accessToken;
     }
 
+    /** Forgets the token; one that is being requested is dropped, as it may belong to another tenant. */
     clearToken(): void {
         this.accessToken = null;
-        this.tokenExpiresAt = 0;
+        this.fetchPromise = null;
     }
 
+    /** Has a token renewed that Cloud ALM rejected, unless another request already did so. */
+    rejectToken(token: string): void {
+        if (this.accessToken === token) {
+            this.tokenExpiresAt = 0;
+        }
+    }
+
+    /** True from connecting to disconnecting; an expired token is renewed when it is needed. */
     isAuthenticated(): boolean {
-        return this.accessToken !== null && Date.now() < this.tokenExpiresAt;
+        return this.accessToken !== null;
     }
 
     async isApiConfigured(): Promise<boolean> {
@@ -69,7 +72,27 @@ export class AuthService {
         this.clearToken();
     }
 
-    private async fetchToken(): Promise<void> {
+    /** Requests are shared, so that parallel calls do not each fetch a token. */
+    private renewToken(): Promise<void> {
+        if (!this.fetchPromise) {
+            const fetching: Promise<void> = this.fetchToken()
+                .then(token => {
+                    if (this.fetchPromise === fetching) {
+                        this.accessToken = token.access_token;
+                        this.tokenExpiresAt = Date.now() + Math.max(token.expires_in - 5, 1) * 1000;
+                    }
+                })
+                .finally(() => {
+                    if (this.fetchPromise === fetching) {
+                        this.fetchPromise = null;
+                    }
+                });
+            this.fetchPromise = fetching;
+        }
+        return this.fetchPromise;
+    }
+
+    private async fetchToken(): Promise<TokenResponse> {
         const tokenUrl = this.configManager.getAuthTokenUrl();
         if (!tokenUrl.startsWith('https://')) {
             throw new Error('Token URL must use HTTPS');
@@ -104,17 +127,22 @@ export class AuthService {
                 throw new Error(`Authentication failed (HTTP ${response.statusCode})`);
             }
 
-            let tokenData: TokenResponse;
-            try {
-                tokenData = JSON.parse(response.body);
-            } catch {
-                throw new Error('Invalid response from authentication server');
-            }
-            this.accessToken = tokenData.access_token;
-            this.tokenExpiresAt = Date.now() + Math.max(tokenData.expires_in - 5, 1) * 1000;
+            return parseToken(response.body);
         } catch (error) {
             this.outputChannel.appendLine(`Auth error: ${getErrorMessage(error)}`);
             throw error;
         }
     }
+}
+
+function parseToken(body: string): TokenResponse {
+    try {
+        const token = JSON.parse(body) as TokenResponse;
+        if (token.access_token && Number.isFinite(token.expires_in)) {
+            return token;
+        }
+    } catch {
+        // Reported below
+    }
+    throw new Error('Invalid response from authentication server');
 }

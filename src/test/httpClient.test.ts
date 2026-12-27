@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { once } from 'node:events';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { request } from '../api/httpClient';
@@ -52,4 +53,22 @@ test('sends the length of the body', async () => {
     const headers = JSON.parse(response.body);
     assert.equal(headers['content-length'], '4');
     assert.equal(headers['transfer-encoding'], undefined);
+});
+
+test('leaves no listeners on reused connections', async () => {
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on('warning', onWarning);
+    const server = http.createServer((_req, res) => res.end('ok')).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+        for (let i = 0; i < 15; i++) {
+            await request({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+        }
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(warnings, []);
+    } finally {
+        process.off('warning', onWarning);
+        server.close();
+    }
 });
