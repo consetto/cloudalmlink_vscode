@@ -8,7 +8,7 @@
 
 Cloud ALM Link connects Visual Studio Code with SAP Cloud ALM. Click an ID in your code or an ABAP transport, and the feature, task or document opens. Browse and search Cloud ALM next to your code, and let GitHub Copilot read the specification before it writes the implementation.
 
-[Website](https://cloudalmlink.consetto.com/) · [Get started](#get-started) · [What it does](#what-it-does) · [Security](#security) · [Contributing](#contributing)
+[Website](https://cloudalmlink.consetto.com/vscode/) · [Get started](#get-started) · [What it does](#what-it-does) · [Security](#security) · [Contributing](#contributing)
 
 Working in Eclipse? See [Cloud ALM Link for ADT](https://github.com/consetto/cloudalmlink).
 
