@@ -459,7 +459,7 @@
     "@typescript-eslint/parser": "^6.x",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
-    "eslint": "^8.x",
+    "eslint": "^10.x",
     "typescript": "^5.x"
   },
   "dependencies": {
