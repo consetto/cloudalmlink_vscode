@@ -460,7 +460,7 @@
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "eslint": "^8.x",
-    "typescript": "^5.x"
+    "typescript": "^7.x"
   },
   "dependencies": {
     "node-html-markdown": "^2.0.0"
