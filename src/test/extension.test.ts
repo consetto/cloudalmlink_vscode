@@ -108,7 +108,7 @@ test('searches and opens items', async () => {
         ui.answers = ['term', 0];
         await run(command);
     }
-    assert.deepEqual(ui.executed.find(([name]) => name === 'vscode.open'), ['vscode.open', `cloudAlm:/documents/${UUID}/7-12.html`]);
+    assert.deepEqual(ui.executed.find(([name]) => name === 'vscode.open'), ['vscode.open', `cloudAlm:/documents/${UUID}/7-12.md`]);
     assert.match(ui.opened[0], /6-42$/);
     assert.equal(ui.opened[1], 'https://example.com/x');
 });
@@ -256,7 +256,8 @@ test('shows items as read-only files', async () => {
         getDocument: async () => DOCUMENT, getFeature: async () => FEATURE, getDevelopment: async () => DEVELOPMENT,
     } as never);
     const read = async (path: string) => Buffer.from(await files.readFile(vscode.Uri.parse(`cloudAlm:${path}`) as never)).toString();
-    assert.equal(await read('/documents/u/7-12.html'), '<b>Hi</b>');
+    assert.equal(await read('/documents/u/7-12.md'),
+        '# 7-12 — Spec\n\n| Field | Value |\n|-------|-------|\n| Modified | 2026-01-02 |\n\n**Hi**');
     assert.match(await read('/features/u/6-42.md'), /^# 6-42 — Price[\s\S]*\| Status \| In Testing \|/);
     assert.match(await read('/developments/u/15-9.md'), /\| URL \| https:\/\/example.com\/x \|/);
     await assert.rejects(read('/tasks/u/3-1.md'));

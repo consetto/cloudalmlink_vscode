@@ -1,16 +1,15 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../api/calmApiClient';
-import { developmentToMarkdown, featureToMarkdown } from '../render';
+import { developmentToMarkdown, documentToMarkdown, featureToMarkdown } from '../render';
 
-const EXTENSIONS = { documents: 'html', features: 'md', developments: 'md' };
-type ItemKind = keyof typeof EXTENSIONS;
+type ItemKind = 'documents' | 'features' | 'developments';
 
-/** Address under which an item can be opened in the editor: cloudAlm:/{kind}/{uuid}/{displayId}.{extension} */
+/** Address under which an item can be opened in the editor: cloudAlm:/{kind}/{uuid}/{displayId}.md */
 export function toItemUri(kind: ItemKind, item: { uuid: string; displayId: string }): vscode.Uri {
-    return vscode.Uri.from({ scheme: 'cloudAlm', path: `/${kind}/${item.uuid}/${item.displayId}.${EXTENSIONS[kind]}` });
+    return vscode.Uri.from({ scheme: 'cloudAlm', path: `/${kind}/${item.uuid}/${item.displayId}.md` });
 }
 
-/** Shows Cloud ALM items as read-only files. */
+/** Shows Cloud ALM items as read-only Markdown files. */
 export class CalmFileSystemProvider implements vscode.FileSystemProvider {
     private readonly changeEmitter = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
     readonly onDidChangeFile = this.changeEmitter.event;
@@ -34,7 +33,7 @@ export class CalmFileSystemProvider implements vscode.FileSystemProvider {
         if (uuid) {
             switch (kind) {
                 case 'documents':
-                    return (await this.apiClient.getDocument(uuid)).content ?? '';
+                    return documentToMarkdown(await this.apiClient.getDocument(uuid));
                 case 'features':
                     return featureToMarkdown(await this.apiClient.getFeature(uuid));
                 case 'developments':

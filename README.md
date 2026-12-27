@@ -48,7 +48,7 @@ For a transport of copies, the feature of the original request opens. Without SA
 
 ### Browse, search and save
 
-After connecting, the **Cloud ALM** view in the Explorer shows your projects with their documents and features, and the developments of the library. Items open read-only in the editor.
+After connecting, the **Cloud ALM** view in the Explorer shows your projects with their documents and features, and the developments of the library. Items open read-only as Markdown; **Ctrl+Shift+V** (**Cmd+Shift+V** on macOS) shows the formatted preview.
 
 You can search by keyword, and save items as text files to the folder `.calm-docs/` of your workspace, for example as context for AI tools.
 

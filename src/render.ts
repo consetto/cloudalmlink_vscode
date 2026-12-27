@@ -42,15 +42,17 @@ function toText(item: Item, fields: Field[], body: string): string {
     ].join('\n');
 }
 
-function toMarkdown(item: CalmFeature | CalmDevelopment, fields: Field[]): string {
+function toMarkdown(item: Item, fields: Field[], body: string[]): string {
+    const rows = fields.filter(([, value]) => value).map(([name, value]) => `| ${name} | ${value} |`);
     return [
         `# ${item.displayId} — ${item.title}`, '',
-        '| Field | Value |',
-        '|-------|-------|',
-        ...fields.filter(([, value]) => value).map(([name, value]) => `| ${name} | ${value} |`),
-        '', '## Description', '',
-        item.description ? htmlToMarkdown(item.description) : '_(no description)_',
+        ...(rows.length > 0 ? ['| Field | Value |', '|-------|-------|', ...rows, ''] : []),
+        ...body,
     ].join('\n');
+}
+
+function descriptionSection(item: CalmFeature | CalmDevelopment): string[] {
+    return ['## Description', '', item.description ? htmlToMarkdown(item.description) : '_(no description)_'];
 }
 
 function describe(item: CalmFeature | CalmDevelopment): string {
@@ -62,6 +64,9 @@ export const documentToText = (document: CalmDocument) =>
 export const featureToText = (feature: CalmFeature) => toText(feature, featureFields(feature), describe(feature));
 export const developmentToText = (development: CalmDevelopment) =>
     toText(development, developmentFields(development), describe(development));
-export const featureToMarkdown = (feature: CalmFeature) => toMarkdown(feature, featureFields(feature));
+export const documentToMarkdown = (document: CalmDocument) =>
+    toMarkdown(document, [modified(document)], [document.content ? htmlToMarkdown(document.content) : '_(no content)_']);
+export const featureToMarkdown = (feature: CalmFeature) =>
+    toMarkdown(feature, featureFields(feature), descriptionSection(feature));
 export const developmentToMarkdown = (development: CalmDevelopment) =>
-    toMarkdown(development, developmentFields(development));
+    toMarkdown(development, developmentFields(development), descriptionSection(development));
