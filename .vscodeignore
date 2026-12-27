@@ -9,6 +9,7 @@ tsconfig.json
 .vscode-test/**
 .github/**
 scripts/**
+marketing/**
 
 # Git files
 .git/**
