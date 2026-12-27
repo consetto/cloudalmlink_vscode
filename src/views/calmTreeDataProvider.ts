@@ -1,215 +1,122 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../api/calmApiClient';
 import { ConfigurationManager } from '../configurationManager';
-import { CalmProject, CalmDocument, CalmFeature, CalmDevelopment } from '../api/types';
 import { getErrorMessage } from '../utils';
+import { toItemUri } from './calmFileSystemProvider';
 
 type CalmTreeItemType = 'project' | 'category' | 'document' | 'feature' | 'development' | 'error';
+type LoadChildren = () => Promise<CalmTreeItem[]>;
+
+const ICONS: Record<CalmTreeItemType, string> = {
+    project: 'project',
+    category: 'folder',
+    document: 'file',
+    feature: 'lightbulb',
+    development: 'code',
+    error: 'error',
+};
 
 export class CalmTreeItem extends vscode.TreeItem {
-    public readonly categoryKey?: string;
+    projectId?: string;
+    itemUuid?: string;
 
-    constructor(
-        public readonly label: string,
-        public readonly itemType: CalmTreeItemType,
-        public readonly projectId?: string,
-        public readonly itemUuid?: string,
-        public readonly itemDisplayId?: string,
-        categoryKey?: string,
-    ) {
-        const collapsible = (itemType === 'project' || itemType === 'category')
+    constructor(label: string, itemType: CalmTreeItemType, readonly loadChildren?: LoadChildren) {
+        super(label, loadChildren
             ? vscode.TreeItemCollapsibleState.Collapsed
-            : vscode.TreeItemCollapsibleState.None;
-        super(label, collapsible);
-        this.categoryKey = categoryKey;
-
-        switch (itemType) {
-            case 'project':
-                this.iconPath = new vscode.ThemeIcon('project');
-                this.contextValue = 'project';
-                break;
-            case 'category':
-                this.iconPath = new vscode.ThemeIcon('folder');
-                this.contextValue = 'category';
-                break;
-            case 'error':
-                this.iconPath = new vscode.ThemeIcon('error');
-                this.contextValue = 'error';
-                this.command = { command: 'cloudAlmLink.refreshTree', title: 'Retry' };
-                break;
-            case 'document':
-                this.iconPath = new vscode.ThemeIcon('file');
-                this.contextValue = 'document';
-                if (itemUuid && itemDisplayId) {
-                    this.command = {
-                        command: 'vscode.open',
-                        title: 'Open Document',
-                        arguments: [vscode.Uri.parse(`cloudAlm:/documents/${itemUuid}/${itemDisplayId}.html`)],
-                    };
-                }
-                break;
-            case 'feature':
-                this.iconPath = new vscode.ThemeIcon('lightbulb');
-                this.contextValue = 'feature';
-                if (itemUuid && itemDisplayId) {
-                    this.command = {
-                        command: 'vscode.open',
-                        title: 'Open Feature',
-                        arguments: [vscode.Uri.parse(`cloudAlm:/features/${itemUuid}/${itemDisplayId}.md`)],
-                    };
-                }
-                break;
-            case 'development':
-                this.iconPath = new vscode.ThemeIcon('code');
-                this.contextValue = 'development';
-                if (itemUuid && itemDisplayId) {
-                    this.command = {
-                        command: 'vscode.open',
-                        title: 'Open Development',
-                        arguments: [vscode.Uri.parse(`cloudAlm:/developments/${itemUuid}/${itemDisplayId}.md`)],
-                    };
-                }
-                break;
-        }
+            : vscode.TreeItemCollapsibleState.None);
+        this.iconPath = new vscode.ThemeIcon(ICONS[itemType]);
+        this.contextValue = itemType;
     }
 }
 
 export class CalmTreeDataProvider implements vscode.TreeDataProvider<CalmTreeItem> {
-    private readonly _onDidChangeTreeData = new vscode.EventEmitter<CalmTreeItem | undefined | void>();
-    readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+    private readonly changeEmitter = new vscode.EventEmitter<void>();
+    readonly onDidChangeTreeData = this.changeEmitter.event;
 
-    private readonly apiClient: CalmApiClient;
-    private readonly configManager: ConfigurationManager;
-    private projectsCache: CalmProject[] | null = null;
-    private documentsCache: Map<string, CalmDocument[]> = new Map();
-    private featuresCache: Map<string, CalmFeature[]> = new Map();
-    private developmentsCache: CalmDevelopment[] | null = null;
+    /** Loaded lists by name; replaced on refresh, so that a list still loading cannot get into the new one */
+    private cache = new Map<string, CalmTreeItem[]>();
 
-    constructor(apiClient: CalmApiClient, configManager: ConfigurationManager) {
-        this.apiClient = apiClient;
-        this.configManager = configManager;
-    }
+    constructor(
+        private readonly apiClient: CalmApiClient,
+        private readonly configManager: ConfigurationManager,
+    ) {}
 
     refresh(): void {
-        this.projectsCache = null;
-        this.documentsCache.clear();
-        this.featuresCache.clear();
-        this.developmentsCache = null;
-        this._onDidChangeTreeData.fire();
+        this.cache = new Map();
+        this.changeEmitter.fire();
     }
 
     getTreeItem(element: CalmTreeItem): vscode.TreeItem {
         return element;
     }
 
-    async getChildren(element?: CalmTreeItem): Promise<CalmTreeItem[]> {
-        if (!element) {
-            return this.getRootItems();
-        }
-
-        if (element.itemType === 'project' && element.projectId) {
-            return this.getCategoryNodes(element.projectId);
-        }
-
-        if (element.itemType === 'category') {
-            switch (element.categoryKey) {
-                case 'documents': return this.getDocumentItems(element.projectId!);
-                case 'features': return this.getFeatureItems(element.projectId!);
-                case 'developments': return this.getDevelopmentItems();
-            }
-        }
-
-        return [];
+    getChildren(element?: CalmTreeItem): Promise<CalmTreeItem[]> {
+        return element ? element.loadChildren?.() ?? Promise.resolve([]) : this.getRootItems();
     }
 
     private async getRootItems(): Promise<CalmTreeItem[]> {
-        const items: CalmTreeItem[] = [];
+        const projects = await this.load('projects', '', async () => {
+            const filter = this.configManager.getProjectFilter();
+            return (await this.apiClient.getProjects())
+                .filter(project => filter.length === 0 || filter.includes(project.id))
+                .map(project => this.createProject(project.name, project.id));
+        });
+        const developments = new CalmTreeItem('Developments (Library)', 'category', () =>
+            this.load('developments', '', async () => sortNewestFirst(await this.apiClient.getDevelopments())
+                .map(item => createItem('development', 'developments', item, item.developmentTypeCode))));
+        developments.contextValue = 'developments';
+        return [...projects, developments];
+    }
 
-        try {
-            if (!this.projectsCache) {
-                let projects = await this.apiClient.getProjects();
-                const filter = this.configManager.getProjectFilter();
-                if (filter.length > 0) {
-                    projects = projects.filter(p => filter.includes(p.id));
-                }
-                this.projectsCache = projects;
-            }
-            for (const p of this.projectsCache) {
-                items.push(new CalmTreeItem(p.name, 'project', p.id));
-            }
-        } catch (error) {
-            vscode.window.showErrorMessage(`Failed to load projects: ${getErrorMessage(error)}`);
-            items.push(new CalmTreeItem('Failed to load projects — click to retry', 'error'));
+    private createProject(name: string, projectId: string): CalmTreeItem {
+        const project = new CalmTreeItem(name, 'project', async () => [
+            new CalmTreeItem('Documents', 'category', () =>
+                this.load('documents', projectId, async () => sortNewestFirst(await this.apiClient.getDocuments(projectId))
+                    .map(item => createItem('document', 'documents', item)))),
+            new CalmTreeItem('Features', 'category', () =>
+                this.load('features', projectId, async () => sortNewestFirst(await this.apiClient.getFeatures(projectId))
+                    .map(item => createItem('feature', 'features', item, item.statusCode)))),
+        ]);
+        project.projectId = projectId;
+        return project;
+    }
+
+    private async load(noun: string, projectId: string, read: LoadChildren): Promise<CalmTreeItem[]> {
+        const cache = this.cache;
+        const key = `${noun}/${projectId}`;
+        const cached = cache.get(key);
+        if (cached) {
+            return cached;
         }
-
-        items.push(new CalmTreeItem('Developments (Library)', 'category', undefined, undefined, undefined, 'developments'));
-
-        return items;
-    }
-
-    private getCategoryNodes(projectId: string): CalmTreeItem[] {
-        return [
-            new CalmTreeItem('Documents', 'category', projectId, undefined, undefined, 'documents'),
-            new CalmTreeItem('Features', 'category', projectId, undefined, undefined, 'features'),
-        ];
-    }
-
-    private async getDocumentItems(projectId: string): Promise<CalmTreeItem[]> {
         try {
-            let docs = this.documentsCache.get(projectId);
-            if (!docs) {
-                docs = await this.apiClient.getDocuments(projectId);
-                docs.sort((a, b) => b.displayId.localeCompare(a.displayId, undefined, { numeric: true }));
-                this.documentsCache.set(projectId, docs);
-            }
-            return docs.map(
-                (d) => new CalmTreeItem(`${d.displayId} — ${d.title}`, 'document', projectId, d.uuid, d.displayId),
-            );
+            const items = await read();
+            cache.set(key, items);
+            return items;
         } catch (error) {
-            vscode.window.showErrorMessage(`Failed to load documents: ${getErrorMessage(error)}`);
-            return [new CalmTreeItem('Failed to load documents — click to retry', 'error')];
-        }
-    }
-
-    private async getFeatureItems(projectId: string): Promise<CalmTreeItem[]> {
-        try {
-            let features = this.featuresCache.get(projectId);
-            if (!features) {
-                features = await this.apiClient.getFeatures(projectId);
-                features.sort((a, b) => b.displayId.localeCompare(a.displayId, undefined, { numeric: true }));
-                this.featuresCache.set(projectId, features);
-            }
-            return features.map(
-                (f) => {
-                    const status = f.statusCode ? ` [${f.statusCode}]` : '';
-                    return new CalmTreeItem(`${f.displayId} — ${f.title}${status}`, 'feature', projectId, f.uuid, f.displayId);
-                },
-            );
-        } catch (error) {
-            vscode.window.showErrorMessage(`Failed to load features: ${getErrorMessage(error)}`);
-            return [new CalmTreeItem('Failed to load features — click to retry', 'error')];
-        }
-    }
-
-    private async getDevelopmentItems(): Promise<CalmTreeItem[]> {
-        try {
-            if (!this.developmentsCache) {
-                this.developmentsCache = await this.apiClient.getDevelopments();
-                this.developmentsCache.sort((a, b) => b.displayId.localeCompare(a.displayId, undefined, { numeric: true }));
-            }
-            return this.developmentsCache.map(
-                (d) => {
-                    const type = d.developmentTypeCode ? ` [${d.developmentTypeCode}]` : '';
-                    return new CalmTreeItem(`${d.displayId} — ${d.title}${type}`, 'development', undefined, d.uuid, d.displayId);
-                },
-            );
-        } catch (error) {
-            vscode.window.showErrorMessage(`Failed to load developments: ${getErrorMessage(error)}`);
-            return [new CalmTreeItem('Failed to load developments — click to retry', 'error')];
+            vscode.window.showErrorMessage(`Failed to load ${noun}: ${getErrorMessage(error)}`);
+            const item = new CalmTreeItem(`Failed to load ${noun} — click to retry`, 'error');
+            item.command = { command: 'cloudAlmLink.refreshTree', title: 'Retry' };
+            return [item];
         }
     }
 
     dispose(): void {
-        this._onDidChangeTreeData.dispose();
+        this.changeEmitter.dispose();
     }
+}
+
+function createItem(
+    type: 'document' | 'feature' | 'development',
+    kind: Parameters<typeof toItemUri>[0],
+    item: { uuid: string; displayId: string; title: string },
+    code?: string,
+): CalmTreeItem {
+    const treeItem = new CalmTreeItem(`${item.displayId} — ${item.title}${code ? ` [${code}]` : ''}`, type);
+    treeItem.itemUuid = item.uuid;
+    treeItem.command = { command: 'vscode.open', title: 'Open', arguments: [toItemUri(kind, item)] };
+    return treeItem;
+}
+
+function sortNewestFirst<T extends { displayId: string }>(items: T[]): T[] {
+    return items.sort((a, b) => b.displayId.localeCompare(a.displayId, undefined, { numeric: true }));
 }

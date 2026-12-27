@@ -1,7 +1,8 @@
 /**
  * Pattern Detector for Cloud ALM Link Extension
  *
- * Detects Cloud ALM item patterns (Features: 6-XXXXX, Tasks: 3-XXXXX)
+ * Detects Cloud ALM item patterns (Features: 6-XXXXX, Tasks: 3-XXXXX,
+ * Documents: 7-XXXXX, Library Elements: 15-XXXXX)
  * in source code and provides visual highlighting with hover information.
  *
  * @module patternDetector
@@ -9,6 +10,14 @@
 
 import * as vscode from 'vscode';
 import { ConfigurationManager, HighlightStyle } from './configurationManager';
+import { findCalmIds, findCalmIdsInAbapComments, getCalmIdLabel } from './calmIds';
+
+/** Internal command that opens the Cloud ALM item whose ID it is given. */
+export const OPEN_ITEM_COMMAND = 'cloudAlmLink.openItem';
+
+function openItemUri(itemId: string): vscode.Uri {
+    return vscode.Uri.parse(`command:${OPEN_ITEM_COMMAND}?${encodeURIComponent(JSON.stringify([itemId]))}`);
+}
 
 /**
  * Represents a matched Cloud ALM pattern in a document.
@@ -23,15 +32,18 @@ export interface PatternMatch {
 /**
  * Detects and highlights Cloud ALM patterns in VS Code editors.
  *
- * This class scans documents for Cloud ALM item IDs (Features and Tasks),
+ * This class scans documents for Cloud ALM item IDs,
  * applies visual decorations to highlight them, and provides hover
  * information with clickable links to Cloud ALM.
  *
  * Pattern format:
  * - Features: 6-XXXXX (e.g., 6-12345)
  * - Tasks: 3-XXXXX (e.g., 3-67890)
+ * - Documents: 7-XXXXX (e.g., 7-5678)
+ * - Library Elements: 15-XXXXX (e.g., 15-9012)
  *
  * @implements {vscode.Disposable}
+ * @implements {vscode.DocumentLinkProvider}
  *
  * @example
  * ```typescript
@@ -44,14 +56,7 @@ export interface PatternMatch {
  * }
  * ```
  */
-export class PatternDetector implements vscode.Disposable {
-    /**
-     * Regex pattern for Cloud ALM IDs.
-     * Matches: 3-XXXXX (Tasks) and 6-XXXXX (Features)
-     * Uses word boundaries to avoid partial matches.
-     */
-    private static readonly CALM_ID_PATTERN = /\b([36]-\d+)\b/g;
-
+export class PatternDetector implements vscode.Disposable, vscode.DocumentLinkProvider {
     /** VS Code decoration type for highlighting patterns */
     private decorationType: vscode.TextEditorDecorationType;
 
@@ -128,8 +133,8 @@ export class PatternDetector implements vscode.Disposable {
     /**
      * Updates decorations for all Cloud ALM patterns in the editor.
      *
-     * Scans the document for patterns and applies visual decorations
-     * with hover information. If highlighting is disabled in settings,
+     * Scans the document for patterns and applies visual decorations.
+     * The hover comes from the document links. If highlighting is disabled in settings,
      * clears all existing decorations.
      *
      * @param editor - The text editor to update decorations for
@@ -141,50 +146,20 @@ export class PatternDetector implements vscode.Disposable {
             return;
         }
 
-        // Find all patterns and create decorations
-        const matches = this.findAllPatterns(editor.document);
-        const decorations = matches.map(match => this.createDecoration(match));
-
-        editor.setDecorations(this.decorationType, decorations);
+        const ranges = this.findAllPatterns(editor.document).map(match => match.range);
+        editor.setDecorations(this.decorationType, ranges);
     }
 
-    /**
-     * Creates a decoration for a single pattern match.
-     *
-     * The decoration includes a hover message with:
-     * - The item type (Feature or Task)
-     * - A clickable link to Cloud ALM (if configured)
-     *
-     * @param match - The pattern match to create a decoration for
-     * @returns Decoration options for the match
-     */
-    private createDecoration(match: PatternMatch): vscode.DecorationOptions {
-        const itemType = match.pattern.startsWith('6-') ? 'Feature' : 'Task';
-        const url = this.configManager.buildItemUrl(match.pattern);
-
-        // Create hover message with clickable links
-        const hoverMessage = new vscode.MarkdownString();
-        hoverMessage.isTrusted = true;
-        hoverMessage.supportHtml = true;
-
-        if (url) {
-            // Show clickable link when tenant is configured
-            hoverMessage.appendMarkdown(
-                `**Cloud ALM ${itemType}:** [${match.pattern}](${url})\n\n` +
-                `[Open in Cloud ALM](${url})`
-            );
-        } else {
-            // Show configuration hint when tenant is not set
-            hoverMessage.appendMarkdown(
-                `**Cloud ALM ${itemType}:** ${match.pattern}\n\n` +
-                `*Configure tenant in settings to enable navigation*`
-            );
+    /** Makes the IDs clickable with Ctrl/Cmd+click; off when highlighting is, as links are underlined. */
+    provideDocumentLinks(document: vscode.TextDocument): vscode.DocumentLink[] {
+        if (!this.configManager.isHighlightingEnabled()) {
+            return [];
         }
-
-        return {
-            range: match.range,
-            hoverMessage
-        };
+        return this.findAllPatterns(document).map(match => {
+            const link = new vscode.DocumentLink(match.range, openItemUri(match.pattern));
+            link.tooltip = `Open ${getCalmIdLabel(match.pattern)} ${match.pattern} in Cloud ALM`;
+            return link;
+        });
     }
 
     /**
@@ -194,24 +169,21 @@ export class PatternDetector implements vscode.Disposable {
      * @returns Array of pattern matches with their ranges
      */
     findAllPatterns(document: vscode.TextDocument): PatternMatch[] {
-        const text = document.getText();
         const matches: PatternMatch[] = [];
-
-        // Reset regex state for global pattern
-        PatternDetector.CALM_ID_PATTERN.lastIndex = 0;
-
-        let match: RegExpExecArray | null;
-        while ((match = PatternDetector.CALM_ID_PATTERN.exec(text)) !== null) {
-            const startPos = document.positionAt(match.index);
-            const endPos = document.positionAt(match.index + match[0].length);
-
-            matches.push({
-                pattern: match[1],
-                range: new vscode.Range(startPos, endPos)
-            });
+        for (let line = 0; line < document.lineCount; line++) {
+            matches.push(...this.findInLine(document, line));
         }
-
         return matches;
+    }
+
+    /** In ABAP only comments are searched, as in Cloud ALM Link for ADT. */
+    private findInLine(document: vscode.TextDocument, line: number): PatternMatch[] {
+        const text = document.lineAt(line).text;
+        const ids = document.languageId === 'abap' ? findCalmIdsInAbapComments(text) : findCalmIds(text);
+        return ids.map(({ id, start, end }) => ({
+            pattern: id,
+            range: new vscode.Range(line, start, line, end),
+        }));
     }
 
     /**
@@ -225,23 +197,8 @@ export class PatternDetector implements vscode.Disposable {
      * @returns The pattern string if found, null otherwise
      */
     getPatternAtPosition(document: vscode.TextDocument, position: vscode.Position): string | null {
-        const line = document.lineAt(position.line).text;
-
-        // Reset regex state for global pattern
-        PatternDetector.CALM_ID_PATTERN.lastIndex = 0;
-
-        let match: RegExpExecArray | null;
-        while ((match = PatternDetector.CALM_ID_PATTERN.exec(line)) !== null) {
-            const startChar = match.index;
-            const endChar = match.index + match[0].length;
-
-            // Check if cursor position is within this match
-            if (position.character >= startChar && position.character <= endChar) {
-                return match[1];
-            }
-        }
-
-        return null;
+        const match = this.findInLine(document, position.line).find(({ range }) => range.contains(position));
+        return match ? match.pattern : null;
     }
 
     /**

@@ -1,15 +1,15 @@
 {
   "name": "cloud-alm-link",
   "displayName": "Cloud ALM Link for VS Code",
-  "description": "Detect and navigate to Cloud ALM items (features and tasks) directly from your source code",
-  "version": "0.2.2",
+  "description": "Open SAP Cloud ALM features, tasks and documents from your code and ABAP transports, and use them with AI tools",
+  "version": "0.3.0",
   "publisher": "consetto",
   "license": "Apache-2.0",
   "repository": {
-    "type": "web",
-    "url": "http://cloudalmlink.adt.consetto.com/"
+    "type": "git",
+    "url": "https://github.com/consetto/cloudalmlink_vscode.git"
   },
-  "homepage": "http://cloudalmlink.adt.consetto.com/",
+  "homepage": "https://cloudalmlink.consetto.com/",
   "icon": "icon.png",
   "engines": {
     "vscode": "^1.95.0"
@@ -250,15 +250,9 @@
         "cloudAlmLink.region": {
           "type": "string",
           "default": "eu10",
-          "description": "Cloud ALM Region (e.g., 'eu10', 'us10')",
-          "enum": [
-            "eu10",
-            "eu20",
-            "us10",
-            "us20",
-            "ap10",
-            "ap20"
-          ]
+          "description": "Cloud ALM region as in your Cloud ALM URL (e.g., 'eu10', 'eu10-004', 'us10')",
+          "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
+          "patternErrorMessage": "Enter a region such as eu10 or eu10-004"
         },
         "cloudAlmLink.enableHighlighting": {
           "type": "boolean",
@@ -283,7 +277,8 @@
         "cloudAlmLink.tokenUrl": {
           "type": "string",
           "default": "",
-          "description": "Custom OAuth2 token URL (leave empty to auto-derive from tenant/region)"
+          "description": "Custom OAuth2 token URL (leave empty to auto-derive from tenant/region)",
+          "scope": "application"
         }
       }
     },
@@ -349,6 +344,18 @@
       {
         "command": "cloudAlmLink.clearCredentials",
         "title": "Cloud ALM Link: Clear Credentials"
+      },
+      {
+        "command": "cloudAlmLink.openFeatureForTransport",
+        "title": "Cloud ALM Link: Open Feature for Transport..."
+      },
+      {
+        "command": "cloudAlmLink.openOrganizerTransport",
+        "title": "Open in Cloud ALM"
+      },
+      {
+        "command": "cloudAlmLink.openTimelineTransport",
+        "title": "Open in Cloud ALM"
       }
     ],
     "views": {
@@ -396,8 +403,18 @@
         },
         {
           "command": "cloudAlmLink.saveAllDevelopmentsLocal",
-          "when": "view == cloudAlmExplorer && viewItem == category",
+          "when": "view == cloudAlmExplorer && viewItem == developments",
           "group": "7_modification"
+        },
+        {
+          "command": "cloudAlmLink.openOrganizerTransport",
+          "when": "view == adt-vscode.transportOrganizer && viewItem =~ /transport\\.copyRequestNumber/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "cloudAlmLink.openTimelineTransport",
+          "when": "view == adt-vscode.abapTimeline && viewItem == versionItemWithRequest",
+          "group": "1_open@9"
         }
       ],
       "view/title": [
@@ -411,26 +428,47 @@
           "when": "view == cloudAlmExplorer",
           "group": "navigation"
         }
+      ],
+      "commandPalette": [
+        {
+          "command": "cloudAlmLink.openOrganizerTransport",
+          "when": "false"
+        },
+        {
+          "command": "cloudAlmLink.openTimelineTransport",
+          "when": "false"
+        }
       ]
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile && npm run check-deps",
+    "vscode:prepublish": "npm run clean && npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --ext ts",
-    "check-deps": "node -e \"const deps=Object.keys(require('./package.json').dependencies||{});const missing=deps.filter(d=>{try{require.resolve(d);return false}catch{return true}});if(missing.length){console.error('Missing runtime dependencies: '+missing.join(', '));process.exit(1)}\"",
-    "package": "vsce package"
+    "package": "node scripts/package.mjs",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\"",
+    "test:coverage": "npm run compile && node --enable-source-maps --test --experimental-test-coverage --test-coverage-exclude='**/test/**' --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 out/test/*.test.js",
+    "test:smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.x",
-    "@types/vscode": "^1.95.0",
+    "@types/vscode": "~1.95.0",
     "@typescript-eslint/eslint-plugin": "^6.x",
     "@typescript-eslint/parser": "^6.x",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "eslint": "^8.x",
     "typescript": "^5.x"
   },
   "dependencies": {
     "node-html-markdown": "^2.0.0"
+  },
+  "overrides": {
+    "node-html-parser": "^9.0.23"
+  },
+  "bugs": {
+    "url": "https://github.com/consetto/cloudalmlink_vscode/issues"
   }
 }

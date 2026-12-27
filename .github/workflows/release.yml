@@ -1,0 +1,63 @@
+# Attach the packaged extension to the GitHub release of every version tag (v0.3.0).
+#
+# When no release exists for the tag yet, a DRAFT is created: write its notes and publish it by hand.
+# Publishing to the Visual Studio Marketplace is a separate, manual step.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  vsix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Needed to create the draft release and upload the file; nothing else in this job writes.
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          # No cache: a release is built from what the lock file names, not from an earlier run.
+          package-manager-cache: false
+
+      - name: Check the tag matches the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error::tag ${TAG} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint and test
+        run: npm run lint && npm run test:coverage
+
+      - name: Pack
+        run: npm run package
+
+      - name: Start in VS Code
+        run: xvfb-run -a npm run test:smoke -- stable
+
+      # The token is given to this step only: install scripts, tests and the build never see it.
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" --draft --verify-tag --title "${TAG#v}" --notes "Release notes to follow."
+          fi
+          gh release upload "${TAG}" "cloud-alm-link-${TAG#v}.vsix" --clobber

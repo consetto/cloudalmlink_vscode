@@ -8,12 +8,15 @@
  */
 
 import * as vscode from 'vscode';
+import { getAuthRegion, isValidRegion } from './region';
 
 /** Available highlight styles for Cloud ALM patterns */
 export type HighlightStyle = 'underline' | 'background' | 'border';
 
+/** Cloud ALM services as they are named in the API path */
+export type CalmService = 'projects' | 'documents' | 'features' | 'crosslibrarydevelopments';
+
 const VALID_TENANT_RE = /^[a-zA-Z0-9-]+$/;
-const VALID_REGIONS = new Set(['eu10', 'eu20', 'us10', 'us20', 'ap10', 'ap20']);
 
 export class ConfigurationManager {
     private static readonly SECTION = 'cloudAlmLink';
@@ -62,8 +65,8 @@ export class ConfigurationManager {
     }
 
     private validateRegion(region: string): string {
-        if (!VALID_REGIONS.has(region)) {
-            throw new Error(`Invalid region "${region}": must be one of ${[...VALID_REGIONS].join(', ')}`);
+        if (!isValidRegion(region)) {
+            throw new Error(`Invalid region "${region}": must be a region such as eu10 or eu10-004`);
         }
         return region;
     }
@@ -97,7 +100,16 @@ export class ConfigurationManager {
             return `${baseUrl}/launchpad#task-management?sap-app-origin-hint=&/taskDetail/${itemId}`;
         }
 
+        if (itemId.startsWith('15-')) {
+            return `${baseUrl}/launchpad#library-management?sap-ui-app-id-hint=com.sap.calm.imp.lib.ui&/LibraryElement('${itemId}')`;
+        }
+
         return '';
+    }
+
+    /** The document page accepts only the UUID, not the display ID (7-...) as other pages do. */
+    buildDocumentUrl(uuid: string): string {
+        return `${this.getBaseUrl()}/launchpad#DocumentationObject-manage?sap-ui-app-id-hint=com.sap.calm.imp.sd.docu.ui&/Documents(${uuid})?layout=TwoColumnsMidExpanded`;
     }
 
     isConfigured(): boolean {
@@ -115,30 +127,11 @@ export class ConfigurationManager {
         }
         const tenant = this.validateTenant(this.getTenant());
         const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.authentication.${region}.hana.ondemand.com/oauth/token`;
+        return `https://${tenant}.authentication.${getAuthRegion(region)}.hana.ondemand.com/oauth/token`;
     }
 
-    getDocumentsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-documents/v1`;
-    }
-
-    getProjectsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-projects/v1`;
-    }
-
-    getFeaturesApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-features/v1`;
-    }
-
-    getDevelopmentsApiBaseUrl(): string {
-        const tenant = this.validateTenant(this.getTenant());
-        const region = this.validateRegion(this.getRegion());
-        return `https://${tenant}.${region}.alm.cloud.sap/api/calm-crosslibrarydevelopments/v1`;
+    getApiBaseUrl(service: CalmService): string {
+        this.validateTenant(this.getTenant());
+        return `${this.getBaseUrl()}/api/calm-${service}/v1`;
     }
 }

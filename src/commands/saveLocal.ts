@@ -1,318 +1,185 @@
 import * as vscode from 'vscode';
 import { CalmApiClient } from '../api/calmApiClient';
 import { AuthService } from '../auth/authService';
-import { CalmTreeItem } from '../views/calmTreeDataProvider';
-import { CalmFeature, CalmDevelopment } from '../api/types';
-import { getDocumentContentCore } from '../ai/tools/getDocumentContent';
+import { developmentToText, documentToText, featureToText } from '../render';
+import { ensureConnected } from '../ui';
 import { getErrorMessage } from '../utils';
-import { htmlToMarkdown } from '../ai/htmlToMarkdown';
-import { STATUS_LABELS, PRIORITY_LABELS } from '../constants';
+import { CalmTreeItem } from '../views/calmTreeDataProvider';
+
+const ROOT_FOLDER = '.calm-docs';
+
+/** A type of Cloud ALM item that can be saved. */
+interface SavableType {
+    noun: 'document' | 'feature' | 'development';
+    example: string;
+    /** Reads an item by UUID or display ID */
+    read(id: string): Promise<{ displayId: string; text: string }>;
+}
 
 export function registerSaveLocalCommands(
     context: vscode.ExtensionContext,
     apiClient: CalmApiClient,
     authService: AuthService,
 ): void {
-    context.subscriptions.push(
-        // Save single document
-        vscode.commands.registerCommand('cloudAlmLink.saveDocumentLocal', async (treeItem?: CalmTreeItem) => {
-            if (!requireAuth(authService)) { return; }
+    const documents: SavableType = {
+        noun: 'document',
+        example: '7-425',
+        read: async id => {
+            const document = await apiClient.getDocument(id);
+            return { displayId: document.displayId, text: documentToText(document) };
+        },
+    };
+    const features: SavableType = {
+        noun: 'feature',
+        example: '6-42',
+        read: async id => {
+            const feature = await apiClient.getFeature(id);
+            return { displayId: feature.displayId, text: featureToText(feature) };
+        },
+    };
+    const developments: SavableType = {
+        noun: 'development',
+        example: '15-19',
+        read: async id => {
+            const development = await apiClient.getDevelopment(id);
+            return { displayId: development.displayId, text: developmentToText(development) };
+        },
+    };
 
-            let documentId: string | undefined;
-            if (treeItem && treeItem.itemType === 'document' && treeItem.itemDisplayId) {
-                documentId = treeItem.itemDisplayId;
-            } else {
-                documentId = await vscode.window.showInputBox({
-                    prompt: 'Enter document display ID (e.g. 7-425)',
-                    placeHolder: '7-425',
-                });
+    const register = (command: string, save: (treeItem?: CalmTreeItem) => Promise<void>) =>
+        context.subscriptions.push(vscode.commands.registerCommand(command, async (treeItem?: CalmTreeItem) => {
+            if (ensureConnected(authService)) {
+                await save(treeItem);
             }
-            if (!documentId) { return; }
+        }));
+    const registerProject = (
+        command: string,
+        type: SavableType,
+        list: (projectId: string) => Promise<{ uuid: string; displayId: string }[]>,
+    ) => register(command, async treeItem => {
+        const projectId = treeItem?.projectId;
+        if (projectId) {
+            await saveAll(type, () => list(projectId));
+        } else {
+            vscode.window.showWarningMessage('Please right-click a project in the Cloud ALM explorer.');
+        }
+    });
 
-            try {
-                const content = await getDocumentContentCore(apiClient, authService, documentId);
-                if (content.startsWith('Error:')) {
-                    vscode.window.showErrorMessage(content);
-                    return;
-                }
-                await saveFile('documents', documentId, content);
-                vscode.window.showInformationMessage(`Document saved to .calm-docs/documents/${documentId}.txt`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save document: ${getErrorMessage(error)}`);
-            }
-        }),
-
-        // Save all project documents
-        vscode.commands.registerCommand('cloudAlmLink.saveProjectDocumentsLocal', async (treeItem?: CalmTreeItem) => {
-            if (!requireAuth(authService)) { return; }
-            if (!treeItem || treeItem.itemType !== 'project' || !treeItem.projectId) {
-                vscode.window.showWarningMessage('Please right-click a project in the Cloud ALM explorer.');
-                return;
-            }
-
-            try {
-                const documents = await apiClient.getDocuments(treeItem.projectId);
-                if (documents.length === 0) {
-                    vscode.window.showInformationMessage('No documents found in this project.');
-                    return;
-                }
-
-                await vscode.window.withProgress(
-                    { location: vscode.ProgressLocation.Notification, title: 'Saving documents...' },
-                    async (progress) => {
-                        for (let i = 0; i < documents.length; i++) {
-                            const doc = documents[i];
-                            progress.report({ message: `${doc.displayId} (${i + 1}/${documents.length})` });
-                            const content = await getDocumentContentCore(apiClient, authService, doc.uuid);
-                            if (!content.startsWith('Error:')) {
-                                await saveFile('documents', doc.displayId, content);
-                            }
-                        }
-                    },
-                );
-
-                vscode.window.showInformationMessage(`Saved ${documents.length} documents to .calm-docs/documents/`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save documents: ${getErrorMessage(error)}`);
-            }
-        }),
-
-        // Save single feature
-        vscode.commands.registerCommand('cloudAlmLink.saveFeatureLocal', async (treeItem?: CalmTreeItem) => {
-            if (!requireAuth(authService)) { return; }
-
-            let featureUuid: string | undefined;
-            let featureDisplayId: string | undefined;
-
-            if (treeItem && treeItem.itemType === 'feature' && treeItem.itemUuid) {
-                featureUuid = treeItem.itemUuid;
-                featureDisplayId = treeItem.itemDisplayId;
-            } else {
-                featureDisplayId = await vscode.window.showInputBox({
-                    prompt: 'Enter feature display ID (e.g. 6-42)',
-                    placeHolder: '6-42',
-                });
-                if (!featureDisplayId) { return; }
-                // Resolve UUID via search
-                const results = await apiClient.searchFeatures(featureDisplayId);
-                const match = results.find(f => f.displayId === featureDisplayId);
-                if (!match) {
-                    vscode.window.showErrorMessage(`Feature "${featureDisplayId}" not found.`);
-                    return;
-                }
-                featureUuid = match.uuid;
-            }
-
-            if (!featureUuid || !featureDisplayId) { return; }
-
-            try {
-                const feature = await apiClient.getFeature(featureUuid);
-                const content = renderFeatureText(feature);
-                await saveFile('features', featureDisplayId, content);
-                vscode.window.showInformationMessage(`Feature saved to .calm-docs/features/${featureDisplayId}.txt`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save feature: ${getErrorMessage(error)}`);
-            }
-        }),
-
-        // Save all project features
-        vscode.commands.registerCommand('cloudAlmLink.saveProjectFeaturesLocal', async (treeItem?: CalmTreeItem) => {
-            if (!requireAuth(authService)) { return; }
-            if (!treeItem || !treeItem.projectId) {
-                vscode.window.showWarningMessage('Please right-click a project or category in the Cloud ALM explorer.');
-                return;
-            }
-
-            try {
-                const features = await apiClient.getFeatures(treeItem.projectId);
-                if (features.length === 0) {
-                    vscode.window.showInformationMessage('No features found in this project.');
-                    return;
-                }
-
-                await vscode.window.withProgress(
-                    { location: vscode.ProgressLocation.Notification, title: 'Saving features...' },
-                    async (progress) => {
-                        for (let i = 0; i < features.length; i++) {
-                            const f = features[i];
-                            progress.report({ message: `${f.displayId} (${i + 1}/${features.length})` });
-                            const detail = await apiClient.getFeature(f.uuid);
-                            await saveFile('features', f.displayId, renderFeatureText(detail));
-                        }
-                    },
-                );
-
-                vscode.window.showInformationMessage(`Saved ${features.length} features to .calm-docs/features/`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save features: ${getErrorMessage(error)}`);
-            }
-        }),
-
-        // Save single development
-        vscode.commands.registerCommand('cloudAlmLink.saveDevelopmentLocal', async (treeItem?: CalmTreeItem) => {
-            if (!requireAuth(authService)) { return; }
-
-            let devUuid: string | undefined;
-            let devDisplayId: string | undefined;
-
-            if (treeItem && treeItem.itemType === 'development' && treeItem.itemUuid) {
-                devUuid = treeItem.itemUuid;
-                devDisplayId = treeItem.itemDisplayId;
-            } else {
-                devDisplayId = await vscode.window.showInputBox({
-                    prompt: 'Enter development display ID (e.g. 15-19)',
-                    placeHolder: '15-19',
-                });
-                if (!devDisplayId) { return; }
-                const results = await apiClient.searchDevelopments(devDisplayId);
-                const match = results.find(d => d.displayId === devDisplayId);
-                if (!match) {
-                    vscode.window.showErrorMessage(`Development "${devDisplayId}" not found.`);
-                    return;
-                }
-                devUuid = match.uuid;
-            }
-
-            if (!devUuid || !devDisplayId) { return; }
-
-            try {
-                const dev = await apiClient.getDevelopment(devUuid);
-                const content = renderDevelopmentText(dev);
-                await saveFile('developments', devDisplayId, content);
-                vscode.window.showInformationMessage(`Development saved to .calm-docs/developments/${devDisplayId}.txt`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save development: ${getErrorMessage(error)}`);
-            }
-        }),
-
-        // Save all developments
-        vscode.commands.registerCommand('cloudAlmLink.saveAllDevelopmentsLocal', async () => {
-            if (!requireAuth(authService)) { return; }
-
-            try {
-                const developments = await apiClient.getDevelopments();
-                if (developments.length === 0) {
-                    vscode.window.showInformationMessage('No developments found.');
-                    return;
-                }
-
-                await vscode.window.withProgress(
-                    { location: vscode.ProgressLocation.Notification, title: 'Saving developments...' },
-                    async (progress) => {
-                        for (let i = 0; i < developments.length; i++) {
-                            const d = developments[i];
-                            progress.report({ message: `${d.displayId} (${i + 1}/${developments.length})` });
-                            const detail = await apiClient.getDevelopment(d.uuid);
-                            await saveFile('developments', d.displayId, renderDevelopmentText(detail));
-                        }
-                    },
-                );
-
-                vscode.window.showInformationMessage(`Saved ${developments.length} developments to .calm-docs/developments/`);
-                await suggestGitignore();
-            } catch (error) {
-                vscode.window.showErrorMessage(`Failed to save developments: ${getErrorMessage(error)}`);
-            }
-        }),
-    );
+    register('cloudAlmLink.saveDocumentLocal', treeItem => saveOne(documents, treeItem));
+    register('cloudAlmLink.saveFeatureLocal', treeItem => saveOne(features, treeItem));
+    register('cloudAlmLink.saveDevelopmentLocal', treeItem => saveOne(developments, treeItem));
+    registerProject('cloudAlmLink.saveProjectDocumentsLocal', documents, id => apiClient.getDocuments(id));
+    registerProject('cloudAlmLink.saveProjectFeaturesLocal', features, id => apiClient.getFeatures(id));
+    register('cloudAlmLink.saveAllDevelopmentsLocal', () => saveAll(developments, () => apiClient.getDevelopments()));
 }
 
-function requireAuth(authService: AuthService): boolean {
-    if (!authService.isAuthenticated()) {
-        vscode.window.showWarningMessage('Please connect to Cloud ALM first.');
-        return false;
-    }
-    return true;
-}
-
-function renderFeatureText(f: CalmFeature): string {
-    const status = f.statusCode ? (STATUS_LABELS[f.statusCode] ?? f.statusCode) : 'N/A';
-    const priority = f.priorityCode ? (PRIORITY_LABELS[f.priorityCode] ?? String(f.priorityCode)) : 'N/A';
-    return [
-        `Title: ${f.title}`,
-        `Display ID: ${f.displayId}`,
-        `Status: ${status}`,
-        `Priority: ${priority}`,
-        `Project ID: ${f.projectId}`,
-        ...(f.modifiedAt ? [`Modified: ${f.modifiedAt.substring(0, 10)}`] : []),
-        '',
-        '---',
-        '',
-        f.description ? htmlToMarkdown(f.description) : '(no description)',
-    ].join('\n');
-}
-
-function renderDevelopmentText(d: CalmDevelopment): string {
-    return [
-        `Title: ${d.title}`,
-        `Display ID: ${d.displayId}`,
-        `Type: ${d.developmentTypeCode ?? 'N/A'}`,
-        `Development ID: ${d.developmentId ?? 'N/A'}`,
-        ...(d.url ? [`URL: ${d.url}`] : []),
-        ...(d.ownerId ? [`Owner: ${d.ownerId}`] : []),
-        ...(d.modifiedAt ? [`Modified: ${d.modifiedAt.substring(0, 10)}`] : []),
-        '',
-        '---',
-        '',
-        d.description ? htmlToMarkdown(d.description) : '(no description)',
-    ].join('\n');
-}
-
-async function saveFile(subfolder: string, displayId: string, content: string): Promise<void> {
-    const workspaceFolders = vscode.workspace.workspaceFolders;
-    if (!workspaceFolders || workspaceFolders.length === 0) {
-        throw new Error('No workspace folder open. Please open a folder first.');
-    }
-
-    const dir = vscode.Uri.joinPath(workspaceFolders[0].uri, '.calm-docs', subfolder);
-    await vscode.workspace.fs.createDirectory(dir);
-
-    const filePath = vscode.Uri.joinPath(dir, `${displayId}.txt`);
-    await vscode.workspace.fs.writeFile(filePath, Buffer.from(content, 'utf-8'));
-}
-
-async function suggestGitignore(): Promise<void> {
-    const workspaceFolders = vscode.workspace.workspaceFolders;
-    if (!workspaceFolders || workspaceFolders.length === 0) {
+async function saveOne(type: SavableType, treeItem: CalmTreeItem | undefined): Promise<void> {
+    const id = treeItem?.itemUuid ?? (await vscode.window.showInputBox({
+        prompt: `Enter ${type.noun} display ID (e.g. ${type.example})`,
+        placeHolder: type.example,
+    }))?.trim();
+    if (!id) {
         return;
     }
-
-    const gitignorePath = vscode.Uri.joinPath(workspaceFolders[0].uri, '.gitignore');
-
     try {
-        const content = await vscode.workspace.fs.readFile(gitignorePath);
-        const text = Buffer.from(content).toString('utf-8');
-        if (text.includes('.calm-docs')) {
-            return;
-        }
-    } catch {
-        // .gitignore doesn't exist — still suggest
+        const workspace = getWorkspaceFolder();
+        const path = await saveItem(workspace, type, id);
+        vscode.window.showInformationMessage(`Saved to ${path}`);
+        await suggestGitignore(workspace);
+    } catch (error) {
+        vscode.window.showErrorMessage(`Failed to save ${type.noun}: ${getErrorMessage(error)}`);
     }
+}
 
+async function saveAll(
+    type: SavableType,
+    list: () => Promise<{ uuid: string; displayId: string }[]>,
+): Promise<void> {
+    try {
+        const workspace = getWorkspaceFolder();
+        const failures: string[] = [];
+        const total = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: `Saving ${type.noun}s...` },
+            async progress => {
+                const items = await list();
+                for (const [index, item] of items.entries()) {
+                    progress.report({ message: `${item.displayId} (${index + 1}/${items.length})` });
+                    try {
+                        await saveItem(workspace, type, item.uuid);
+                    } catch (error) {
+                        failures.push(`${item.displayId}: ${getErrorMessage(error)}`);
+                    }
+                }
+                return items.length;
+            },
+        );
+
+        const saved = `Saved ${total - failures.length} of ${total} ${type.noun}s to ${ROOT_FOLDER}/${type.noun}s/`;
+        if (total === 0) {
+            vscode.window.showInformationMessage(`No ${type.noun}s found.`);
+        } else if (failures.length > 0) {
+            vscode.window.showWarningMessage(`${saved}. First error: ${failures[0]}`);
+        } else {
+            vscode.window.showInformationMessage(saved);
+        }
+        if (total > failures.length) {
+            await suggestGitignore(workspace);
+        }
+    } catch (error) {
+        vscode.window.showErrorMessage(`Failed to save ${type.noun}s: ${getErrorMessage(error)}`);
+    }
+}
+
+/** Returns the path of the file within the workspace folder. */
+async function saveItem(workspace: vscode.Uri, type: SavableType, id: string): Promise<string> {
+    const { displayId, text } = await type.read(id);
+    if (!/^[\w-]+$/.test(displayId)) {
+        throw new Error(`"${displayId}" cannot be used as a file name`);
+    }
+    const path = `${ROOT_FOLDER}/${type.noun}s/${displayId}.txt`;
+    // Creates missing folders
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(workspace, path), Buffer.from(text, 'utf-8'));
+    return path;
+}
+
+function getWorkspaceFolder(): vscode.Uri {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+        throw new Error('No workspace folder open. Please open a folder first.');
+    }
+    return folder.uri;
+}
+
+async function suggestGitignore(workspace: vscode.Uri): Promise<void> {
+    const file = vscode.Uri.joinPath(workspace, '.gitignore');
+    if ((await readIfExists(file)).includes(ROOT_FOLDER)) {
+        return;
+    }
     const action = await vscode.window.showInformationMessage(
-        'Add .calm-docs to .gitignore to avoid committing saved Cloud ALM data?',
+        `Add ${ROOT_FOLDER} to .gitignore to avoid committing saved Cloud ALM data?`,
         'Add to .gitignore',
         'Dismiss',
     );
+    if (action !== 'Add to .gitignore') {
+        return;
+    }
+    try {
+        // Read again: the file may have changed while the message was open
+        const content = (await readIfExists(file)).trimEnd();
+        await vscode.workspace.fs.writeFile(file, Buffer.from(`${content ? `${content}\n` : ''}${ROOT_FOLDER}/\n`, 'utf-8'));
+    } catch (error) {
+        vscode.window.showErrorMessage(`Failed to update .gitignore: ${getErrorMessage(error)}`);
+    }
+}
 
-    if (action === 'Add to .gitignore') {
-        try {
-            let existing = '';
-            try {
-                const content = await vscode.workspace.fs.readFile(gitignorePath);
-                existing = Buffer.from(content).toString('utf-8');
-            } catch {
-                // File doesn't exist yet
-            }
-            const newContent = existing ? `${existing.trimEnd()}\n.calm-docs/\n` : '.calm-docs/\n';
-            await vscode.workspace.fs.writeFile(gitignorePath, Buffer.from(newContent, 'utf-8'));
-        } catch {
-            vscode.window.showErrorMessage('Failed to update .gitignore');
+/** Returns an empty text only if the file does not exist, so that an unreadable one is never replaced. */
+async function readIfExists(file: vscode.Uri): Promise<string> {
+    try {
+        return Buffer.from(await vscode.workspace.fs.readFile(file)).toString('utf-8');
+    } catch (error) {
+        if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') {
+            return '';
         }
+        throw error;
     }
 }
