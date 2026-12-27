@@ -1,153 +1,148 @@
+<p align="center">
+  <img src="icon.png" alt="Cloud ALM Link" width="96">
+</p>
+
 # Cloud ALM Link for VS Code
 
-Cloud ALM Link integrates SAP Cloud ALM with Visual Studio Code to support the modern development lifecycle for all SAP technologies and different development approaches, especially leveraging AI.
+**From your code to the feature behind it.**
 
-This extension is the VS Code counterpart to [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/). While the ADT version helps developers understand code history, access documentation, and manage deployment, Cloud ALM Link for VS Code focuses on bridging Cloud ALM content with AI-assisted development workflows.
+Cloud ALM Link connects Visual Studio Code with SAP Cloud ALM. Click an ID in your code or an ABAP transport, and the feature, task or document opens. Browse and search Cloud ALM next to your code, and let GitHub Copilot read the specification before it writes the implementation.
 
-## Prerequisites
+[Website](https://cloudalmlink.consetto.com/) · [Get started](#get-started) · [What it does](#what-it-does) · [Security](#security) · [Contributing](#contributing)
 
-- Visual Studio Code 1.95.0 or newer
-- Access to SAP Cloud ALM
-- An OAuth2 service key with the following scopes:
-  - `$XSMASTERAPPNAME.calm-api.projects.read`
-  - `$XSMASTERAPPNAME.calm-api.documents.read`
-  - `$XSMASTERAPPNAME.calm-api.features.read`
-  - `$XSMASTERAPPNAME.calm-api.lib.read`
+Working in Eclipse? See [Cloud ALM Link for ADT](https://github.com/consetto/cloudalmlink).
 
-For instructions on creating a service key, see [Enabling SAP Cloud ALM APIs](https://help.sap.com/docs/cloud-alm/apis/enabling-sap-cloud-alm-apis?locale=en-US).
+## Why
 
-## Installation
+The code is in one tool, and the reason for it is in another. When you look at a change, the questions are always the same:
 
-1. Open VS Code and go to the Extensions view (**Ctrl+Shift+X** / **Cmd+Shift+X**)
-2. Search for **Cloud ALM Link**
-3. Click **Install**
+- Which feature does this transport belong to?
+- What was required, and where is the specification?
+- What does the AI need to know before it changes this code?
 
-Alternatively, install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=consetto.cloud-alm-link).
+Cloud ALM has the answers. This extension brings them to where you work.
 
-## Configuration
+## What it does
 
-### Basic Settings
+### Open Cloud ALM items from your code
 
-Open VS Code Settings (**Ctrl+,** / **Cmd+,**) and search for **Cloud ALM Link**:
+Cloud ALM IDs in your code become links. **Ctrl+click** (**Cmd+click** on macOS) opens the item.
 
-- **Tenant** — Your Cloud ALM tenant name (e.g., `mycompany`)
-- **Region** — Your Cloud ALM region as in your Cloud ALM URL (e.g., `eu10`, `eu10-004`, `us10`)
+| ID | Item |
+| --- | --- |
+| `6-1234` | Feature |
+| `3-1234` | Task or requirement |
+| `7-1234` | Document (needs [API credentials](#2-set-the-api-credentials)) |
+| `15-1234` | Library element |
 
-These are required for code pattern detection (clickable Cloud ALM IDs).
+In ABAP code, only IDs in comments are links. Dates such as `2023-6-15` are not taken for IDs.
 
-### API Credentials
+### Open the feature of an ABAP transport
 
-To browse projects, search, and save locally, you also need to set OAuth2 credentials:
+With SAP's [ABAP development tools for VS Code](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) installed, right-click and select **Open in Cloud ALM** on:
 
-1. Open the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**)
-2. Run **Cloud ALM Link: Set Credentials**
-3. Enter your client ID and client secret from the service key
+- a transport request in the **ABAP Transport Organizer**
+- a version of the open object in the **ABAP Timeline**
 
-Credentials are stored securely in VS Code's SecretStorage — they do not appear in settings files.
+For a transport of copies, the feature of the original request opens. Without SAP's extension, run **Open Feature for Transport...** and enter the number.
 
-### Project Filter
+### Browse, search and save
 
-Optionally set `cloudAlmLink.projectFilter` to a comma-separated list of project UUIDs to limit which projects appear in the explorer.
+After connecting, the **Cloud ALM** view in the Explorer shows your projects with their documents and features, and the developments of the library. Items open read-only in the editor.
 
-## Features
+You can search by keyword, and save items as text files to the folder `.calm-docs/` of your workspace, for example as context for AI tools.
 
-### Pattern Detection in Source Code
+### Use Cloud ALM in GitHub Copilot Chat
 
-The extension detects Cloud ALM IDs in your source code and makes them clickable:
+Reference these tools in chat, for example: *"Read #calmGetFeature 6-1234 and suggest unit tests."*
 
-- **Features**: IDs matching `6-XXXXX` (e.g., `6-1234`)
-- **Tasks/Requirements**: IDs matching `3-XXXXX` (e.g., `3-144444`)
-- **Documents**: IDs matching `7-XXXXX` (e.g., `7-5678`); opening them needs [API credentials](#api-credentials)
-- **Library elements**: IDs matching `15-XXXXX` (e.g., `15-9012`)
+| Tool | What it does |
+| --- | --- |
+| `#calmSearch` | Searches all types of items |
+| `#calmSearchDocuments`, `#calmSearchFeatures`, `#calmSearchDevs` | Searches one type |
+| `#calmGetDocument`, `#calmGetFeature`, `#calmGetDev` | Reads an item with its full text |
+| `#calmListProjects`, `#calmListDocuments` | Lists projects, or the documents of a project |
 
-**Ctrl+click** (**Cmd+click** on macOS) an ID to open the item in Cloud ALM, or hover over it to see a tooltip with a link. In ABAP source code, only IDs in comments are detected. You can also right-click and select **Navigate to Cloud ALM Item**.
+For other AI agents, see [calmcp](https://github.com/consetto/calmcp), our MCP server for Cloud ALM.
 
-### Open the Feature of a Transport
+## Get started
 
-With SAP's [ABAP development tools for VS Code](https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode) installed, open the Cloud ALM feature a transport is assigned to:
+You need Visual Studio Code 1.95 or newer and access to SAP Cloud ALM.
 
-- **ABAP Transport Organizer**: right-click a transport request and select **Open in Cloud ALM**
-- **ABAP Timeline**: right-click a version of the active object and select **Open in Cloud ALM**
-- **Without ADT**: run **Cloud ALM Link: Open Feature for Transport...** and enter the number
+Install **Cloud ALM Link** from the Extensions view or from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=consetto.cloud-alm-link).
 
-This needs [API credentials](#api-credentials). For a transport of copies titled `ToC from <request>: ...`, the feature of the original request is opened. Cloud ALM assigns features to transport requests, not to their tasks. If a version names a task, open its request from the Transport Organizer.
+### 1. Set tenant and region
 
-The number is read through ADT's *Copy Request Number* command. Text in your clipboard is restored afterwards; other content, such as an image, is not.
+Take both from the address of your Cloud ALM, `https://<tenant>.<region>.alm.cloud.sap`, and enter them in the settings under **Cloud ALM Link**. For `https://mycompany.eu10-004.alm.cloud.sap`, that is `mycompany` and `eu10-004`.
 
-### Cloud ALM Explorer
+Links to features, tasks and library elements work now.
 
-Browse your Cloud ALM data directly in the VS Code sidebar:
+### 2. Set the API credentials
 
-1. Run **Cloud ALM Link: Connect to Cloud ALM**
-2. A **Cloud ALM** section appears in the Explorer sidebar
-3. Expand projects to see **Documents** and **Features**
-4. A top-level **Developments (Library)** node lists cross-project developments
-5. Click any item to open it read-only in the editor
+Everything else reads from the Cloud ALM API and needs a service key with these scopes. SAP describes how to create one in [Enabling SAP Cloud ALM APIs](https://help.sap.com/docs/cloud-alm/apis/enabling-sap-cloud-alm-apis?locale=en-US).
 
-Use the toolbar icons to refresh or disconnect.
+| Scope | Needed for |
+| --- | --- |
+| `$XSMASTERAPPNAME.calm-api.projects.read` | Projects |
+| `$XSMASTERAPPNAME.calm-api.documents.read` | Documents |
+| `$XSMASTERAPPNAME.calm-api.features.read` | Features and transports |
+| `$XSMASTERAPPNAME.calm-api.lib.read` | Developments of the library |
 
-### Search Commands
+Run **Cloud ALM Link: Set Credentials** from the Command Palette and enter the client ID and client secret.
 
-Search across documents, features, or developments by keyword using the Command Palette.
+### 3. Connect
 
-### Save Locally
+Run **Cloud ALM Link: Connect to Cloud ALM**. The **Cloud ALM** view appears in the Explorer.
 
-Save Cloud ALM items to a `.calm-docs/` folder in your workspace for offline access or to provide context to AI tools. Available via context menu in the explorer or as standalone commands.
-
-### GitHub Copilot Chat Integration
-
-When GitHub Copilot Chat is available, the extension registers tools you can reference in chat:
-
-| Tool Reference | Description |
-|---------------|-------------|
-| `#calmSearch` | Search across all Cloud ALM item types |
-| `#calmSearchDocuments` | Search for documents by keyword |
-| `#calmSearchFeatures` | Search for features by keyword |
-| `#calmSearchDevs` | Search for developments by keyword |
-| `#calmGetDocument` | Fetch the full content of a document |
-| `#calmGetFeature` | Get feature details including description |
-| `#calmGetDev` | Get development details |
-| `#calmListProjects` | List all available projects |
-| `#calmListDocuments` | List all documents in a project |
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `Cloud ALM Link: Connect to Cloud ALM` | Authenticate and show the explorer |
-| `Cloud ALM Link: Disconnect` | Clear the session and hide the explorer |
-| `Cloud ALM Link: Refresh Explorer` | Reload projects and items |
-| `Cloud ALM Link: Set Credentials` | Store OAuth2 client ID and secret |
-| `Cloud ALM Link: Clear Credentials` | Remove stored credentials |
-| `Cloud ALM Link: Open Feature for Transport...` | Open the feature a transport request is assigned to |
-| `Cloud ALM Link: Search for Document` | Search and open documents by keyword |
-| `Cloud ALM Link: Search for Feature` | Search and open features by keyword |
-| `Cloud ALM Link: Search for Development` | Search and open developments by keyword |
-| `Cloud ALM Link: Save Document Locally` | Save a single document to `.calm-docs/` |
-| `Cloud ALM Link: Save All Project Documents Locally` | Save all documents in a project |
-| `Cloud ALM Link: Save Feature Locally` | Save a single feature |
-| `Cloud ALM Link: Save All Project Features Locally` | Save all features in a project |
-| `Cloud ALM Link: Save Development Locally` | Save a single development |
-| `Cloud ALM Link: Save All Developments Locally` | Save all developments |
+If something does not work, the output channel **Cloud ALM Link** shows the details.
 
 ## Settings
 
 | Setting | Description | Default |
-|---------|-------------|---------|
-| `cloudAlmLink.tenant` | Cloud ALM tenant name | *(empty)* |
-| `cloudAlmLink.region` | Cloud ALM region | `eu10` |
-| `cloudAlmLink.enableHighlighting` | Enable visual highlighting of detected patterns | `true` |
-| `cloudAlmLink.highlightStyle` | Highlight style: `underline`, `background`, or `border` | `underline` |
-| `cloudAlmLink.projectFilter` | Comma-separated project UUIDs to show (empty = all) | *(empty)* |
-| `cloudAlmLink.tokenUrl` | Custom OAuth2 token URL (empty = auto-derived from tenant/region) | *(empty)* |
+| --- | --- | --- |
+| `cloudAlmLink.tenant` | Cloud ALM tenant | |
+| `cloudAlmLink.region` | Region, as in the address of your Cloud ALM | `eu10` |
+| `cloudAlmLink.projectFilter` | IDs of the projects to show, separated by commas; empty shows all | |
+| `cloudAlmLink.enableHighlighting` | Highlight IDs and make them clickable | `true` |
+| `cloudAlmLink.highlightStyle` | `underline`, `background` or `border` | `underline` |
+| `cloudAlmLink.tokenUrl` | Address of the token service, if it is not the standard one; user settings only | |
 
-## Related Projects
+## Security
 
-- [GitHub Repository](https://github.com/consetto/cloudalmlink_vscode)
-- [Cloud ALM Link for ADT](http://cloudalmlink.adt.consetto.com/) — Eclipse/ADT integration for SAP ABAP developers
+- **Read-only.** The extension changes nothing in Cloud ALM or in your SAP system.
+- **Credentials stay in the secret storage** of VS Code. They are not in any settings file, and are sent only to the token service of your tenant, over HTTPS.
+- **No connection of its own to your SAP system.** Transport numbers come from SAP's extension, through its command *Copy Request Number*. Text in your clipboard is restored afterwards; other content, such as an image, is not.
+- **Saved files are yours to protect.** The extension offers to add `.calm-docs/` to `.gitignore`, so that project data does not get into git by accident.
+
+## Good to know
+
+- Cloud ALM assigns features to transport requests, not to tasks. If a version names a task, open its request in the Transport Organizer.
+- SAP's extension has no public interface yet. If an update changes its commands, Cloud ALM Link asks for the transport number instead.
+
+## Contributing
+
+If something is unclear or does not work, please open an [issue](https://github.com/consetto/cloudalmlink_vscode/issues). Leave out names of customers, tenants and systems.
+
+To work on the code, you need Node.js 22 or newer:
+
+    git clone https://github.com/consetto/cloudalmlink_vscode.git
+    cd cloudalmlink_vscode
+    npm install
+    npm test
+
+Press **F5** in VS Code to start a window with your version of the extension.
+
+| Command | What it does |
+| --- | --- |
+| `npm run lint` | Checks the style of the code |
+| `npm run test:coverage` | Runs the tests and checks the coverage |
+| `npm run package` | Builds the `.vsix` file |
+| `npm run test:smoke` | Starts the built package in a real VS Code |
+
+Every pull request runs these checks. Pushing a version tag such as `v0.3.0` builds the package and attaches it to a draft release.
 
 ## License
 
-This project is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Apache-2.0, see [LICENSE](LICENSE).
 
-Copyright (c) Consetto GmbH.
+Copyright (c) Consetto GmbH. Cloud ALM Link is not an SAP product. SAP, SAP Cloud ALM and ABAP are trademarks of SAP SE.
