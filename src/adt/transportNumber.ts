@@ -1,6 +1,6 @@
 /**
  * A transport number: system ID, "K", then six characters. Once a system has used up the numeric
- * range the last five may contain letters, e.g. "T4DK9A21AJ".
+ * range the last five may contain letters, e.g. "A4HK9A00AB".
  */
 export const TRANSPORT_SOURCE = '[A-Z][A-Z0-9]{2}K\\d[A-Z0-9]{5}';
 const TRANSPORT_EXACT = new RegExp(`^${TRANSPORT_SOURCE}$`);

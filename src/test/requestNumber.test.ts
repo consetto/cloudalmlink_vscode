@@ -16,7 +16,7 @@ class FakeHost implements RequestNumberHost {
 
 test('parses transport numbers', () => {
     assert.equal(parseTransportNumber(' a4hk900020 '), 'A4HK900020');
-    assert.equal(parseTransportNumber('T4DK9A21AJ'), 'T4DK9A21AJ');
+    assert.equal(parseTransportNumber('A4HK9A00AB'), 'A4HK9A00AB');
     assert.equal(parseTransportNumber('A4HK900020/x'), undefined);
     assert.equal(extractTransportNumber('Request A4HK900020: fix'), 'A4HK900020');
     assert.equal(extractTransportNumber('nothing'), undefined);
