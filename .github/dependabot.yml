@@ -1,0 +1,30 @@
+# Weekly update PRs for npm packages and GitHub Actions. Minor and patch updates are grouped; a major
+# update gets a PR of its own, so that one breaking change does not block the harmless ones.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # The types must match the oldest supported VS Code (engines in package.json) and its Node.js.
+      # Newer ones would let code use APIs that are missing there, without a type error.
+      - dependency-name: '@types/vscode'
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
