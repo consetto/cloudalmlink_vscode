@@ -133,8 +133,8 @@ export class PatternDetector implements vscode.Disposable, vscode.DocumentLinkPr
     /**
      * Updates decorations for all Cloud ALM patterns in the editor.
      *
-     * Scans the document for patterns and applies visual decorations
-     * with hover information. If highlighting is disabled in settings,
+     * Scans the document for patterns and applies visual decorations.
+     * The hover comes from the document links. If highlighting is disabled in settings,
      * clears all existing decorations.
      *
      * @param editor - The text editor to update decorations for
@@ -146,38 +146,8 @@ export class PatternDetector implements vscode.Disposable, vscode.DocumentLinkPr
             return;
         }
 
-        // Find all patterns and create decorations
-        const matches = this.findAllPatterns(editor.document);
-        const decorations = matches.map(match => this.createDecoration(match));
-
-        editor.setDecorations(this.decorationType, decorations);
-    }
-
-    /**
-     * Creates a decoration for a single pattern match.
-     *
-     * The decoration includes a hover message with:
-     * - The item type, e.g. Feature or Task
-     * - A clickable link to Cloud ALM (if configured)
-     *
-     * @param match - The pattern match to create a decoration for
-     * @returns Decoration options for the match
-     */
-    private createDecoration(match: PatternMatch): vscode.DecorationOptions {
-        const label = `**Cloud ALM ${getCalmIdLabel(match.pattern)}:** ${match.pattern}\n\n`;
-        const hoverMessage = new vscode.MarkdownString();
-
-        if (this.configManager.isConfigured()) {
-            hoverMessage.isTrusted = { enabledCommands: [OPEN_ITEM_COMMAND] };
-            hoverMessage.appendMarkdown(`${label}[Open in Cloud ALM](${openItemUri(match.pattern)})`);
-        } else {
-            hoverMessage.appendMarkdown(`${label}*Configure tenant in settings to enable navigation*`);
-        }
-
-        return {
-            range: match.range,
-            hoverMessage
-        };
+        const ranges = this.findAllPatterns(editor.document).map(match => match.range);
+        editor.setDecorations(this.decorationType, ranges);
     }
 
     /** Makes the IDs clickable with Ctrl/Cmd+click; off when highlighting is, as links are underlined. */
