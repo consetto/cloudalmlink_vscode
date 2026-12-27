@@ -445,7 +445,7 @@
     "vscode:prepublish": "npm run clean && npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "lint": "eslint src --ext ts",
+    "lint": "eslint src",
     "package": "node scripts/package.mjs",
     "test": "npm run compile && node --test out/test/*.test.js",
     "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\"",
@@ -453,20 +453,23 @@
     "test:smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^20.x",
     "@types/vscode": "~1.95.0",
-    "@typescript-eslint/eslint-plugin": "^6.x",
-    "@typescript-eslint/parser": "^6.x",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
-    "eslint": "^8.x",
-    "typescript": "^5.x"
+    "eslint": "^10.17.0",
+    "typescript": "^5.x",
+    "typescript-eslint": "^8.77.0"
   },
   "dependencies": {
     "node-html-markdown": "^2.0.0"
   },
   "overrides": {
-    "node-html-parser": "^9.0.23"
+    "node-html-parser": "^9.0.23",
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   },
   "bugs": {
     "url": "https://github.com/consetto/cloudalmlink_vscode/issues"

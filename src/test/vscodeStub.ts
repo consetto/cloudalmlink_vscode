@@ -1,6 +1,6 @@
 /** A stand-in for the VS Code API, so that commands and views are tested without VS Code. Import it first. */
 
-import Module = require('node:module');
+import Module from 'node:module';
 
 type Handler = (...args: never[]) => unknown;
 
